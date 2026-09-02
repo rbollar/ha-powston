@@ -46,9 +46,16 @@ A repair issue is raised if Powston reports the subscription as inactive.
 
 ### HACS (recommended)
 
-1. HACS → Integrations → ⋮ → **Custom repositories**
-2. Add `https://github.com/rbollar/ha-powston` with category **Integration**
-3. Download **Powston**, then restart Home Assistant
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rbollar&repository=ha-powston&category=integration)
+
+1. Open **HACS** in Home Assistant, then use the ⋮ menu (top right) → **Custom repositories**
+2. Repository: `https://github.com/rbollar/ha-powston`, Type: **Integration**, then **Add**
+3. Search HACS for **Powston** and click **Download**
+4. Restart Home Assistant
+5. Continue with [Setup](#setup) below
+
+Until the integration is accepted into the HACS default store, the custom-repository
+step is required; after that, step 2 goes away.
 
 ### Manual
 
@@ -103,6 +110,21 @@ data:
 ```
 
 In the script: `mqtt_data.get("solar_estimate", {}).get("solar_estimate_remaining")`.
+
+## Connecting an AI agent to Powston
+
+Independently of Home Assistant, Powston publishes an MCP server for AI agents
+(Claude, ChatGPT, Codex, Cursor and others). If you use an agent, give it the
+official setup prompt and ask it to connect to your account:
+
+```
+See https://app.powston.com/api/agent-setup/prompt.md and connect to my Powston account.
+```
+
+The agent then registers `https://app.powston.com/api/mcp` for you and signs in with
+OAuth (read-only by default). Sign in to <https://app.powston.com> in your browser
+first. That gives the agent live SoC, prices, upcoming actions and a decision-script
+simulator; it is a companion to this integration, not a replacement for it.
 
 ## Development
 
