@@ -96,7 +96,7 @@
     },
     "publish_mqtt_data": {
       "name": "Publish MQTT data",
-      "description": "Publish a JSON payload to <prefix>/mqtt_data/<key> so your Powston decision script can read it from mqtt_data.",
+      "description": "Publish a JSON payload to PREFIX/mqtt_data/KEY so your Powston decision script can read it from mqtt_data.",
       "fields": {
         "key": { "name": "Key", "description": "Last topic segment, and the key under mqtt_data in your script." },
         "payload": { "name": "Payload", "description": "Object to publish as JSON." },

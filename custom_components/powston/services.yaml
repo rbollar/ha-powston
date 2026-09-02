@@ -1,6 +1,6 @@
 set_manual_action:
   target:
-    device:
+    entity:
       integration: powston
   fields:
     mode:
@@ -69,7 +69,7 @@ set_manual_action:
 
 publish_mqtt_data:
   target:
-    device:
+    entity:
       integration: powston
   fields:
     key:
@@ -89,7 +89,7 @@ publish_mqtt_data:
 
 schedule_change:
   target:
-    device:
+    entity:
       integration: powston
   fields:
     kind:
