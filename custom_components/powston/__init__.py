@@ -12,7 +12,7 @@ import logging
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -50,6 +50,7 @@ from .coordinator import (
     raise_subscription_issue,
 )
 from .data import PowstonConfigEntry, PowstonData
+from .entity import site_device_info
 from .mqtt import PowstonMqtt
 from .services import async_setup_services
 
@@ -142,6 +143,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PowstonConfigEntry) -> b
         params=params,
         mqtt=mqtt,
         mqtt_prefix=prefix,
+    )
+
+    # Register the site device first so inverter devices can reference it via_device.
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **site_device_info(entry.runtime_data)
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
