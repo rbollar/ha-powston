@@ -1,0 +1,133 @@
+set_manual_action:
+  target:
+    device:
+      integration: powston
+  fields:
+    mode:
+      required: true
+      example: export
+      selector:
+        select:
+          custom_value: true
+          options:
+            - auto
+            - charge
+            - discharge
+            - import
+            - export
+            - stopped
+    minutes:
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+    notes:
+      example: "Pre-charging before the storm"
+      selector:
+        text:
+    min_soc:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    max_soc:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    min_buy_price:
+      selector:
+        number:
+          mode: box
+          unit_of_measurement: "¢/kWh"
+    max_buy_price:
+      selector:
+        number:
+          mode: box
+          unit_of_measurement: "¢/kWh"
+    min_sell_price:
+      selector:
+        number:
+          mode: box
+          unit_of_measurement: "¢/kWh"
+    max_sell_price:
+      selector:
+        number:
+          mode: box
+          unit_of_measurement: "¢/kWh"
+    action_params:
+      example: '{"feed_in_power_limitation": 5000}'
+      selector:
+        object:
+
+publish_mqtt_data:
+  target:
+    device:
+      integration: powston
+  fields:
+    key:
+      required: true
+      example: solar_estimate
+      selector:
+        text:
+    payload:
+      required: true
+      example: '{"solar_estimate_remaining": 12.3, "solar_surplus_deficit": -3.2}'
+      selector:
+        object:
+    retain:
+      default: true
+      selector:
+        boolean:
+
+schedule_change:
+  target:
+    device:
+      integration: powston
+  fields:
+    kind:
+      required: true
+      example: hold
+      selector:
+        select:
+          custom_value: true
+          options:
+            - hold
+            - tuning
+    inverter_id:
+      selector:
+        number:
+          mode: box
+    mode:
+      example: import
+      selector:
+        text:
+    start:
+      selector:
+        datetime:
+    end:
+      selector:
+        datetime:
+    effective_at:
+      selector:
+        datetime:
+    params:
+      selector:
+        object:
+    reason:
+      selector:
+        text:
+    notes:
+      selector:
+        text:
+    acknowledge_below_advised_guide:
+      default: false
+      selector:
+        boolean:

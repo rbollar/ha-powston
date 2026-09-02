@@ -1,0 +1,123 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Powston",
+        "description": "Paste your Powston API key. Find it in the Powston app under your profile (API key). The site's MQTT credentials are fetched automatically.",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "site": {
+        "title": "Choose a site",
+        "data": {
+          "site_id": "Site"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Update Powston API key",
+        "description": "Your Powston API key was rejected. Enter a new one.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The API key was rejected.",
+      "subscription_inactive": "Powston reports the subscription for this account is not active.",
+      "cannot_connect": "Could not reach app.powston.com.",
+      "no_sites": "This API key has no sites.",
+      "unknown": "Unexpected error talking to Powston."
+    },
+    "abort": {
+      "already_configured": "This Powston site is already configured.",
+      "reauth_successful": "API key updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Powston options",
+        "description": "MQTT is the preferred transport. REST polling fills in decision context and takes over live data automatically when MQTT is quiet.",
+        "data": {
+          "mqtt_enabled": "Use Powston MQTT for live data",
+          "mqtt_host": "MQTT host",
+          "mqtt_port": "MQTT port",
+          "mqtt_tls": "Use TLS",
+          "mqtt_prefix": "MQTT topic prefix (normally your MQTT username)",
+          "params_interval": "REST refresh interval",
+          "manual_minutes": "Duration of manual actions set from the select entity"
+        }
+      }
+    }
+  },
+  "issues": {
+    "subscription_inactive": {
+      "title": "Powston subscription inactive",
+      "description": "Powston returned HTTP 403 for site {site}: the subscription is not active. Live data and control are unavailable until it is renewed in the Powston app."
+    }
+  },
+  "exceptions": {
+    "manual_action_failed": {
+      "message": "Powston rejected the manual action: {error}"
+    },
+    "user_code_failed": {
+      "message": "Powston could not change the decision script: {error}"
+    },
+    "schedule_failed": {
+      "message": "Powston rejected the scheduled change: {error}"
+    },
+    "no_target": {
+      "message": "Target a Powston device (site or inverter)."
+    },
+    "mqtt_not_enabled": {
+      "message": "MQTT is disabled for this Powston site, so nothing can be published."
+    },
+    "mqtt_not_connected": {
+      "message": "Not connected to the Powston MQTT broker right now."
+    }
+  },
+  "services": {
+    "set_manual_action": {
+      "name": "Set manual action",
+      "description": "Override the decision script for a period (Powston set_manual_action).",
+      "fields": {
+        "mode": { "name": "Mode", "description": "auto, charge, discharge, import, export, stopped, or a script-specific mode." },
+        "minutes": { "name": "Duration", "description": "How long the override lasts." },
+        "notes": { "name": "Notes", "description": "Shown in the Powston app next to the action." },
+        "min_soc": { "name": "Minimum SoC", "description": "Stop the action below this state of charge." },
+        "max_soc": { "name": "Maximum SoC", "description": "Stop the action above this state of charge." },
+        "min_buy_price": { "name": "Minimum buy price", "description": "Only act when the buy price is above this." },
+        "max_buy_price": { "name": "Maximum buy price", "description": "Only act when the buy price is below this." },
+        "min_sell_price": { "name": "Minimum sell price", "description": "Only act when the sell price is above this." },
+        "max_sell_price": { "name": "Maximum sell price", "description": "Only act when the sell price is below this." },
+        "action_params": { "name": "Action parameters", "description": "Brand-specific parameters such as feed_in_power_limitation or optimal_charging." }
+      }
+    },
+    "publish_mqtt_data": {
+      "name": "Publish MQTT data",
+      "description": "Publish a JSON payload to <prefix>/mqtt_data/<key> so your Powston decision script can read it from mqtt_data.",
+      "fields": {
+        "key": { "name": "Key", "description": "Last topic segment, and the key under mqtt_data in your script." },
+        "payload": { "name": "Payload", "description": "Object to publish as JSON." },
+        "retain": { "name": "Retain", "description": "Keep the last value on the broker (recommended)." }
+      }
+    },
+    "schedule_change": {
+      "name": "Schedule change",
+      "description": "Schedule a hold or a tuning change for the site (Powston scheduled_changes).",
+      "fields": {
+        "kind": { "name": "Kind", "description": "hold or tuning." },
+        "inverter_id": { "name": "Inverter ID", "description": "Inverter the change applies to (optional)." },
+        "mode": { "name": "Mode", "description": "Action to hold, for example import." },
+        "start": { "name": "Start", "description": "When the change starts." },
+        "end": { "name": "End", "description": "When the change ends." },
+        "effective_at": { "name": "Effective at", "description": "When a tuning change takes effect." },
+        "params": { "name": "Parameters", "description": "Tuning parameters to apply." },
+        "reason": { "name": "Reason", "description": "Why the change is being made." },
+        "notes": { "name": "Notes", "description": "Free text." },
+        "acknowledge_below_advised_guide": { "name": "Acknowledge below advised guide", "description": "Confirm a change that Powston flags as below its advised guide." }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "domain": "powston",
+  "name": "Powston",
+  "codeowners": ["@rbollar"],
+  "config_flow": true,
+  "documentation": "https://github.com/rbollar/ha-powston",
+  "integration_type": "hub",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/rbollar/ha-powston/issues",
+  "loggers": ["aiomqtt"],
+  "requirements": ["aiomqtt==2.5.1"],
+  "version": "0.1.0"
+}
