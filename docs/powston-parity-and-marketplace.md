@@ -218,7 +218,10 @@ catalog validates `main`.
       2026-12-07).
 - [x] Open the `hacs/default` PR: [#15839](https://github.com/hacs/default/pull/15839),
       from fork `rbollar/default`, branch `add-powston`.
-- [ ] Release `0.2.1` so the published release carries the fixed logo (see below).
+- [x] Release [`0.2.1`](https://github.com/rbollar/ha-powston/releases/tag/0.2.1)
+      with the fixed logo (user: "Yes, push release 0.2.1", 2026-12-07). CI run
+      47745887753 was green with no BRAND_IMAGES warnings. The catalog PR's links now
+      point at 0.2.1 and that run.
 - [ ] Consider making our own CI fail on hassfest brand warnings, as the catalog does.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
