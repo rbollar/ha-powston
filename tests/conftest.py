@@ -64,6 +64,21 @@ PRICE = {
     "forecasts": [],
 }
 STATS = {"yesterday": {"total_energy_imported": 32.2, "row_num": 70, "total_ranked": 312}}
+TUNING = {
+    "min_soc": 5,
+    "max_soc": None,
+    "BATTERY_SOC_NEEDED": 80,
+    "BATTERY_SOC_AC": 0,
+    "ALWAYS_IMPORT_SOC": 20,
+    "DEFAULT_EXPORT": 9,
+    "MIN_EXPORT_MARGIN": 0,
+    "IMPORT_FACTOR": 38,
+    "EV_EXPORT_LIMIT": 50,
+    "EV_CHARGE_KWH": 28,
+}
+SCHEDULED = [
+    {"id": 501, "kind": "hold", "mode": "charge", "start": "2026-12-09T17:00:00+10:00"},
+]
 CODES = [
     {"id": 3001, "name": "Custom", "enabled": True},
     {"id": 2331, "name": "Force export", "enabled": False},
@@ -93,6 +108,11 @@ def mock_api() -> Generator[AsyncMock]:
     api.set_manual_action.return_value = {}
     api.enable_code.return_value = {}
     api.disable_code.return_value = {}
+    api.get_training_parameters.return_value = dict(TUNING)
+    api.post_training_parameters.return_value = {}
+    api.get_scheduled_changes.return_value = list(SCHEDULED)
+    api.post_scheduled_change.return_value = {}
+    api.delete_scheduled_change.return_value = {}
     with (
         patch("custom_components.powston.PowstonApi", return_value=api),
         patch("custom_components.powston.config_flow.PowstonApi", return_value=api),

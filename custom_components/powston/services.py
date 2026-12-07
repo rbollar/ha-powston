@@ -1,4 +1,4 @@
-"""Domain services: manual actions, scheduled changes, and MQTT data publishing."""
+"""Domain services: manual actions, tuning, scheduled changes, and MQTT data publishing."""
 
 from __future__ import annotations
 
@@ -10,7 +10,13 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import (
     config_validation as cv,
@@ -20,7 +26,10 @@ from homeassistant.helpers import (
 
 from .api import PowstonError
 from .const import (
+    ATTR_ACKNOWLEDGE,
+    ATTR_CHANGE_ID,
     ATTR_END,
+    ATTR_EXPORT_LIMIT,
     ATTR_INVERTER_ID,
     ATTR_KEY,
     ATTR_KIND,
@@ -29,16 +38,27 @@ from .const import (
     ATTR_NOTES,
     ATTR_PARAMS,
     ATTR_PAYLOAD,
+    ATTR_PREVIEW,
     ATTR_REASON,
     ATTR_RETAIN,
     ATTR_START,
     DOMAIN,
+    SERVICE_CANCEL_SCHEDULED_CHANGE,
     SERVICE_PUBLISH_MQTT_DATA,
     SERVICE_SCHEDULE_CHANGE,
     SERVICE_SET_MANUAL_ACTION,
+    SERVICE_UPDATE_TUNING,
 )
 from .data import PowstonConfigEntry, PowstonData
 from .mqtt import PowstonMqttNotConnected
+from .tuning import (
+    BY_API_KEY,
+    BY_FIELD,
+    TUNING_KEYS,
+    TuningKey,
+    plan_changes,
+    script_warnings,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +74,7 @@ _MANUAL_SCHEMA = vol.Schema(
         vol.Optional("min_sell_price"): vol.Coerce(float),
         vol.Optional("max_sell_price"): vol.Coerce(float),
         vol.Optional("action_params"): dict,
+        vol.Optional(ATTR_EXPORT_LIMIT): cv.boolean,
     },
     extra=vol.ALLOW_EXTRA,
 )
@@ -78,10 +99,35 @@ _SCHEDULE_SCHEMA = vol.Schema(
         vol.Optional(ATTR_PARAMS): dict,
         vol.Optional(ATTR_REASON): cv.string,
         vol.Optional(ATTR_NOTES): cv.string,
-        vol.Optional("acknowledge_below_advised_guide", default=False): cv.boolean,
+        vol.Optional(ATTR_ACKNOWLEDGE, default=False): cv.boolean,
     },
     extra=vol.ALLOW_EXTRA,
 )
+
+
+def _tuning_validator(key: TuningKey) -> Any:
+    if key.options:
+        return vol.In(key.options)
+    coerce = vol.Coerce(float) if key.is_float else vol.Coerce(int)
+    return vol.All(coerce, vol.Range(min=key.minimum, max=key.maximum))
+
+
+_TUNING_SCHEMA = vol.Schema(
+    {
+        **{vol.Optional(k.field): _tuning_validator(k) for k in TUNING_KEYS},
+        vol.Optional(ATTR_REASON): vol.All(cv.string, vol.Length(max=1000)),
+        vol.Optional(ATTR_PREVIEW, default=False): cv.boolean,
+        vol.Optional(ATTR_ACKNOWLEDGE, default=False): cv.boolean,
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+
+_CANCEL_SCHEMA = vol.Schema(
+    {vol.Required(ATTR_CHANGE_ID): vol.Coerce(int)},
+    extra=vol.ALLOW_EXTRA,
+)
+
+_TARGET_KEYS = ("device_id", "entity_id", "area_id", "label_id", "floor_id")
 
 
 def _loaded_entries(hass: HomeAssistant) -> list[PowstonConfigEntry]:
@@ -152,16 +198,33 @@ def _site_targets(hass: HomeAssistant, call: ServiceCall) -> list[PowstonData]:
     return list(seen.values())
 
 
+async def _fresh_tuning(data: PowstonData) -> dict[str, Any]:
+    """Read current tuning values now: the step checks must not use a stale cache."""
+    try:
+        return await data.api.get_training_parameters(data.site_id)
+    except PowstonError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="tuning_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
+
+
+def _raise_if_refused(errors: list[str]) -> None:
+    if errors:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="tuning_refused",
+            translation_placeholders={"reasons": " ".join(errors)},
+        )
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register services once per Home Assistant instance."""
 
     async def handle_manual(call: ServiceCall) -> None:
-        params = {
-            k: v
-            for k, v in call.data.items()
-            if k not in ("device_id", "entity_id", "area_id", "label_id", "floor_id")
-        }
+        params = {k: v for k, v in call.data.items() if k not in _TARGET_KEYS}
         mode = params.pop(ATTR_MODE)
         for data, inverter_id in _inverter_targets(hass, call):
             try:
@@ -192,12 +255,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 ) from err
 
     async def handle_schedule(call: ServiceCall) -> None:
-        body = {
-            k: v
-            for k, v in call.data.items()
-            if k not in ("device_id", "entity_id", "area_id", "label_id", "floor_id")
-        }
+        body = {k: v for k, v in call.data.items() if k not in _TARGET_KEYS}
+        params = body.get(ATTR_PARAMS)
         for data in _site_targets(hass, call):
+            if body.get(ATTR_KIND) == "tuning" and isinstance(params, dict):
+                # Scheduled tuning changes get the same step and guide checks as
+                # update_tuning. Keys this integration doesn't know pass through to
+                # Powston's own validation.
+                known = {k: v for k, v in params.items() if k in BY_API_KEY}
+                if known:
+                    current = await _fresh_tuning(data)
+                    plan = plan_changes(
+                        current, known, acknowledge_low_export=body[ATTR_ACKNOWLEDGE]
+                    )
+                    _raise_if_refused(plan.errors)
             try:
                 await data.api.post_scheduled_change(data.site_id, body)
             except PowstonError as err:
@@ -206,7 +277,79 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     translation_key="schedule_failed",
                     translation_placeholders={"error": str(err)},
                 ) from err
+            await data.params.async_request_refresh()
+
+    async def handle_update_tuning(call: ServiceCall) -> ServiceResponse:
+        requested = {
+            BY_FIELD[field].api_key: value
+            for field, value in call.data.items()
+            if field in BY_FIELD
+        }
+        if not requested:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="tuning_nothing_requested"
+            )
+        preview = call.data[ATTR_PREVIEW]
+        results: list[dict[str, Any]] = []
+        for data in _site_targets(hass, call):
+            current = await _fresh_tuning(data)
+            plan = plan_changes(
+                current, requested, acknowledge_low_export=call.data[ATTR_ACKNOWLEDGE]
+            )
+            _raise_if_refused(plan.errors)
+            warnings = script_warnings(
+                [p.get("user_code_name") for p in (data.params.data.inverters or {}).values()]
+                if data.params.data
+                else []
+            )
+            applied = False
+            if plan.changes and not preview:
+                body = plan.body
+                body["reason"] = call.data.get(ATTR_REASON) or "Home Assistant"
+                try:
+                    await data.api.post_training_parameters(data.site_id, body)
+                except PowstonError as err:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="tuning_failed",
+                        translation_placeholders={"error": str(err)},
+                    ) from err
+                applied = True
+                await data.params.async_request_refresh()
+            results.append(
+                {
+                    "site_id": data.site_id,
+                    "applied": applied,
+                    "changes": plan.changes,
+                    "unchanged": plan.unchanged,
+                    "warnings": warnings,
+                }
+            )
+        return {"preview": preview, "sites": results}
+
+    async def handle_cancel(call: ServiceCall) -> None:
+        change_id = call.data[ATTR_CHANGE_ID]
+        for data in _site_targets(hass, call):
+            try:
+                await data.api.delete_scheduled_change(data.site_id, change_id)
+            except PowstonError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="cancel_failed",
+                    translation_placeholders={"error": str(err)},
+                ) from err
+            await data.params.async_request_refresh()
 
     hass.services.async_register(DOMAIN, SERVICE_SET_MANUAL_ACTION, handle_manual, _MANUAL_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_PUBLISH_MQTT_DATA, handle_publish, _PUBLISH_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SCHEDULE_CHANGE, handle_schedule, _SCHEDULE_SCHEMA)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UPDATE_TUNING,
+        handle_update_tuning,
+        _TUNING_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_CANCEL_SCHEDULED_CHANGE, handle_cancel, _CANCEL_SCHEMA
+    )

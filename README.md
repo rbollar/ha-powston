@@ -38,9 +38,14 @@ Services:
 
 | Service | What it does |
 |---|---|
-| `powston.set_manual_action` | Override the decision script for a period, with optional SoC and price bounds |
+| `powston.set_manual_action` | Override the decision script for a period, with optional SoC and price bounds and Powston's export limit flag |
+| `powston.update_tuning` | Change tuning parameters (reserve, overnight SoC, export price guide, EV charging and more), with Powston's safety limits. See [Tuning](#tuning) |
+| `powston.schedule_change` | Schedule a hold or tuning change. Tuning changes get the same safety checks |
+| `powston.cancel_scheduled_change` | Cancel a scheduled hold or tuning change. Canceling an active hold ends it now |
 | `powston.publish_mqtt_data` | Publish JSON to `<prefix>/mqtt_data/<key>` so your script can read it from `mqtt_data` |
-| `powston.schedule_change` | Schedule a hold or tuning change |
+
+The site device also has read-only **Tuning** sensors (diagnostic) and a **Scheduled
+changes** sensor that lists what's queued, with each change's ID in its attributes.
 
 A repair issue is raised if Powston reports the subscription as inactive.
 
@@ -113,6 +118,41 @@ Powston can also publish Home Assistant MQTT-discovery entities under
 broker (or bridge it). This integration uses different unique IDs, so both can run
 side by side while you migrate dashboards. Once you are happy, you can turn the
 discovery entities off in Powston or clear the retained discovery topics.
+
+## Tuning
+
+`powston.update_tuning` changes the same tuning parameters as the Learning card in the
+Powston app. Your API key can change anything, so the integration applies the
+safety rules Powston gives AI agents before it writes:
+
+- A state-of-charge setting moves **at most 5 points per change**. For a bigger move,
+  step it over a few days and watch how the battery behaves in between.
+- If Powston doesn't report a setting's current value, its SoC can't be stepped safely,
+  so set it in the Powston app first.
+- Lowering the **export price guide** needs `acknowledge_below_advised_guide: true`.
+- Lowering the **EV export limit** follows the 5-point rule; raising it doesn't.
+- Values are checked against Powston's current settings at the moment you call, and
+  only the settings that change are sent.
+
+Set `preview: true` to see what would change without writing anything:
+
+```yaml
+action: powston.update_tuning
+target:
+  device_id: <your Powston site device>
+data:
+  battery_soc_needed: 85
+  reason: Holding more overnight during the heatwave
+  preview: true
+response_variable: tuning
+```
+
+Powston applies tuning parameters to its **PowstonAutoTuned** decision script. If
+your site runs a different script, a change may have no effect, and the response
+includes a warning saying so.
+
+Tuning changes are suggestions that guide Powston's next training run, so the
+auto-tuner may adjust them later.
 
 ## Sign conventions
 

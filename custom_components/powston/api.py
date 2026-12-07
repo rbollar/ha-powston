@@ -160,6 +160,7 @@ class PowstonApi:
         min_sell_price: float | None = None,
         max_sell_price: float | None = None,
         action_params: dict[str, Any] | None = None,
+        export_limit: bool | None = None,
     ) -> Any:
         body: dict[str, Any] = {
             "mode": mode,
@@ -175,6 +176,9 @@ class PowstonApi:
             "max_sell_price": max_sell_price,
             "action_params": action_params or {},
         }
+        # Powston types exportLimit as a non-nullable boolean: send it only when set.
+        if export_limit is not None:
+            body["exportLimit"] = export_limit
         return await self._request("POST", f"set_manual_action/{inverter_id}", json=body, retries=0)
 
     async def get_user_codes(self, inverter_id: int) -> list[dict[str, Any]]:
@@ -199,8 +203,28 @@ class PowstonApi:
             body = {"resume_at": resume_at, "reason": reason, "note": "Home Assistant"}
         return await self._request("POST", f"disable_code/{code_id}", json=body, retries=0)
 
-    async def get_scheduled_changes(self, site_id: int) -> dict[str, Any]:
-        return await self._request("GET", f"scheduled_changes/{site_id}")
+    async def get_scheduled_changes(
+        self, site_id: int, *, include_finished: bool = False
+    ) -> list[dict[str, Any]]:
+        params = {"include_finished": "true"} if include_finished else None
+        data = await self._request("GET", f"scheduled_changes/{site_id}", params=params)
+        # The response shape isn't published: accept a bare list or a wrapping object.
+        if isinstance(data, dict):
+            data = data.get("scheduled_changes", data.get("changes", []))
+        return [c for c in data if isinstance(c, dict)] if isinstance(data, list) else []
 
     async def post_scheduled_change(self, site_id: int, body: dict[str, Any]) -> Any:
         return await self._request("POST", f"scheduled_changes/{site_id}", json=body, retries=0)
+
+    async def delete_scheduled_change(self, site_id: int, change_id: int) -> Any:
+        return await self._request("DELETE", f"scheduled_changes/{site_id}/{change_id}", retries=0)
+
+    # ---- tuning -------------------------------------------------------------
+
+    async def get_training_parameters(self, site_id: int) -> dict[str, Any]:
+        data = await self._request("GET", f"training_parameters/{site_id}")
+        return data if isinstance(data, dict) else {}
+
+    async def post_training_parameters(self, site_id: int, body: dict[str, Any]) -> Any:
+        """Write tuning parameters. Send only the keys being changed."""
+        return await self._request("POST", f"training_parameters/{site_id}", json=body, retries=0)

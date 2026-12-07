@@ -49,6 +49,8 @@ class ParamsData:
     codes: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
     price: dict[str, Any] = field(default_factory=dict)
     stats: dict[str, Any] = field(default_factory=dict)
+    tuning: dict[str, Any] = field(default_factory=dict)
+    scheduled: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _issue_id(entry: ConfigEntry) -> str:
@@ -239,6 +241,8 @@ class PowstonParamsCoordinator(DataUpdateCoordinator[ParamsData]):
         try:
             price = await safe(self.api.get_my_price(self.site_id), prev.price)
             stats = await safe(self.api.get_site_statistics(self.site_id), prev.stats)
+            tuning = await safe(self.api.get_training_parameters(self.site_id), prev.tuning)
+            scheduled = await safe(self.api.get_scheduled_changes(self.site_id), prev.scheduled)
             inverters: dict[int, dict[str, Any]] = {}
             manual: dict[int, dict[str, Any] | None] = {}
             codes: dict[int, list[dict[str, Any]]] = {}
@@ -273,4 +277,6 @@ class PowstonParamsCoordinator(DataUpdateCoordinator[ParamsData]):
             codes=codes,
             price=price if isinstance(price, dict) else {},
             stats=stats if isinstance(stats, dict) else {},
+            tuning=tuning if isinstance(tuning, dict) else {},
+            scheduled=scheduled if isinstance(scheduled, list) else [],
         )

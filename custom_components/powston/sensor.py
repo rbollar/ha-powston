@@ -36,7 +36,7 @@ from .entity import PowstonEntity
 CENTS_PER_KWH = "¢/kWh"
 DOLLARS_PER_MWH = "$/MWh"
 
-Source = Literal["runtime", "params", "site_live", "price", "stats"]
+Source = Literal["runtime", "params", "site_live", "price", "stats", "tuning", "scheduled"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -558,6 +558,50 @@ SITE_STATS_SENSORS: tuple[PowstonSensorDescription, ...] = (
 )
 
 
+def _tuning(key: str, name: str, unit: str | None, **kw: Any) -> PowstonSensorDescription:
+    return PowstonSensorDescription(
+        key=f"tuning_{key.lower()}",
+        name=name,
+        source="tuning",
+        site_level=True,
+        native_unit_of_measurement=unit,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:tune-variant",
+        value_fn=_get(key),
+        optional=True,
+        **kw,
+    )
+
+
+# Read-only on purpose: changes go through powston.update_tuning, which enforces
+# Powston's step limits. A number entity would let one slider drag skip them.
+SITE_TUNING_SENSORS: tuple[PowstonSensorDescription, ...] = (
+    _tuning("min_soc", "Tuning minimum SoC", PERCENTAGE),
+    _tuning("max_soc", "Tuning maximum SoC", PERCENTAGE),
+    _tuning("BATTERY_SOC_NEEDED", "Tuning overnight SoC needed", PERCENTAGE),
+    _tuning("BATTERY_SOC_AC", "Tuning AC overnight SoC", PERCENTAGE),
+    _tuning("ALWAYS_IMPORT_SOC", "Tuning always-import SoC", PERCENTAGE),
+    _tuning("DEFAULT_EXPORT", "Tuning export price guide", CENTS_PER_KWH),
+    _tuning("MIN_EXPORT_MARGIN", "Tuning export margin", CENTS_PER_KWH),
+    _tuning("IMPORT_FACTOR", "Tuning import factor", None),
+    _tuning("EV_CHARGE_KWH", "Tuning EV energy per day", UnitOfEnergy.KILO_WATT_HOUR),
+)
+
+SITE_SCHEDULED_SENSORS: tuple[PowstonSensorDescription, ...] = (
+    PowstonSensorDescription(
+        key="scheduled_changes",
+        name="Scheduled changes",
+        source="scheduled",
+        site_level=True,
+        icon="mdi:calendar-clock",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda d: len(d.get("changes", [])),
+        # The item shape isn't published, so pass the items through as Powston sends them.
+        attrs_fn=lambda d: {"changes": d.get("changes", [])},
+    ),
+)
+
+
 def _source_dict(
     data: PowstonData, description: PowstonSensorDescription, inverter_id: int | None
 ) -> dict[str, Any] | None:
@@ -574,6 +618,10 @@ def _source_dict(
         return params.price
     if description.source == "stats":
         return params.stats
+    if description.source == "tuning":
+        return params.tuning
+    if description.source == "scheduled":
+        return {"changes": params.scheduled}
     return None
 
 
@@ -603,7 +651,9 @@ async def async_setup_entry(
     for inverter_id in data.inverters:
         for description in INVERTER_RUNTIME_SENSORS + INVERTER_PARAMS_SENSORS:
             add(description, inverter_id)
-    for description in SITE_PRICE_SENSORS + SITE_STATS_SENSORS:
+    for description in (
+        SITE_PRICE_SENSORS + SITE_STATS_SENSORS + SITE_TUNING_SENSORS + SITE_SCHEDULED_SENSORS
+    ):
         add(description, None)
     if data.mqtt is not None:
         for description in SITE_LIVE_SENSORS:

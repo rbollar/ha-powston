@@ -75,6 +75,18 @@
     },
     "mqtt_not_connected": {
       "message": "Not connected to the Powston MQTT broker right now."
+    },
+    "tuning_refused": {
+      "message": "Tuning change refused: {reasons}"
+    },
+    "tuning_failed": {
+      "message": "Powston rejected the tuning change: {error}"
+    },
+    "tuning_nothing_requested": {
+      "message": "Choose at least one tuning parameter to change."
+    },
+    "cancel_failed": {
+      "message": "Powston could not cancel the scheduled change: {error}"
     }
   },
   "services": {
@@ -82,41 +94,222 @@
       "name": "Set manual action",
       "description": "Override the decision script for a period (Powston set_manual_action).",
       "fields": {
-        "mode": { "name": "Mode", "description": "auto, charge, discharge, import, export, stopped, or a script-specific mode." },
-        "minutes": { "name": "Duration", "description": "How long the override lasts." },
-        "notes": { "name": "Notes", "description": "Shown in the Powston app next to the action." },
-        "min_soc": { "name": "Minimum SoC", "description": "Stop the action below this state of charge." },
-        "max_soc": { "name": "Maximum SoC", "description": "Stop the action above this state of charge." },
-        "min_buy_price": { "name": "Minimum buy price", "description": "Only act when the buy price is above this." },
-        "max_buy_price": { "name": "Maximum buy price", "description": "Only act when the buy price is below this." },
-        "min_sell_price": { "name": "Minimum sell price", "description": "Only act when the sell price is above this." },
-        "max_sell_price": { "name": "Maximum sell price", "description": "Only act when the sell price is below this." },
-        "action_params": { "name": "Action parameters", "description": "Brand-specific parameters such as feed_in_power_limitation or optimal_charging." }
+        "mode": {
+          "name": "Mode",
+          "description": "auto, charge, discharge, import, export, stopped, or a script-specific mode."
+        },
+        "minutes": {
+          "name": "Duration",
+          "description": "How long the override lasts."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Shown in the Powston app next to the action."
+        },
+        "min_soc": {
+          "name": "Minimum SoC",
+          "description": "Stop the action below this state of charge."
+        },
+        "max_soc": {
+          "name": "Maximum SoC",
+          "description": "Stop the action above this state of charge."
+        },
+        "min_buy_price": {
+          "name": "Minimum buy price",
+          "description": "Only act when the buy price is above this."
+        },
+        "max_buy_price": {
+          "name": "Maximum buy price",
+          "description": "Only act when the buy price is below this."
+        },
+        "min_sell_price": {
+          "name": "Minimum sell price",
+          "description": "Only act when the sell price is above this."
+        },
+        "max_sell_price": {
+          "name": "Maximum sell price",
+          "description": "Only act when the sell price is below this."
+        },
+        "action_params": {
+          "name": "Action parameters",
+          "description": "Brand-specific parameters such as feed_in_power_limitation or optimal_charging."
+        },
+        "export_limit": {
+          "name": "Export limit",
+          "description": "Powston's export limit flag for this manual action."
+        }
       }
     },
     "publish_mqtt_data": {
       "name": "Publish MQTT data",
       "description": "Publish a JSON payload to PREFIX/mqtt_data/KEY so your Powston decision script can read it from mqtt_data.",
       "fields": {
-        "key": { "name": "Key", "description": "Last topic segment, and the key under mqtt_data in your script." },
-        "payload": { "name": "Payload", "description": "Object to publish as JSON." },
-        "retain": { "name": "Retain", "description": "Keep the last value on the broker (recommended)." }
+        "key": {
+          "name": "Key",
+          "description": "Last topic segment, and the key under mqtt_data in your script."
+        },
+        "payload": {
+          "name": "Payload",
+          "description": "Object to publish as JSON."
+        },
+        "retain": {
+          "name": "Retain",
+          "description": "Keep the last value on the broker (recommended)."
+        }
       }
     },
     "schedule_change": {
       "name": "Schedule change",
       "description": "Schedule a hold or a tuning change for the site (Powston scheduled_changes).",
       "fields": {
-        "kind": { "name": "Kind", "description": "hold or tuning." },
-        "inverter_id": { "name": "Inverter ID", "description": "Inverter the change applies to (optional)." },
-        "mode": { "name": "Mode", "description": "Action to hold, for example import." },
-        "start": { "name": "Start", "description": "When the change starts." },
-        "end": { "name": "End", "description": "When the change ends." },
-        "effective_at": { "name": "Effective at", "description": "When a tuning change takes effect." },
-        "params": { "name": "Parameters", "description": "Tuning parameters to apply." },
-        "reason": { "name": "Reason", "description": "Why the change is being made." },
-        "notes": { "name": "Notes", "description": "Free text." },
-        "acknowledge_below_advised_guide": { "name": "Acknowledge below advised guide", "description": "Confirm a change that Powston flags as below its advised guide." }
+        "kind": {
+          "name": "Kind",
+          "description": "hold or tuning."
+        },
+        "inverter_id": {
+          "name": "Inverter ID",
+          "description": "Inverter the change applies to (optional)."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Action to hold, for example import."
+        },
+        "start": {
+          "name": "Start",
+          "description": "When the change starts."
+        },
+        "end": {
+          "name": "End",
+          "description": "When the change ends."
+        },
+        "effective_at": {
+          "name": "Effective at",
+          "description": "When a tuning change takes effect."
+        },
+        "params": {
+          "name": "Parameters",
+          "description": "Tuning parameters to apply."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "Why the change is being made."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Free text."
+        },
+        "acknowledge_below_advised_guide": {
+          "name": "Acknowledge below advised guide",
+          "description": "Confirm a change that Powston flags as below its advised guide."
+        }
+      }
+    },
+    "update_tuning": {
+      "name": "Update tuning",
+      "description": "Change the site's Powston tuning parameters. Checks each change against Powston's safety limits first. Set preview to see the changes without applying them.",
+      "fields": {
+        "min_soc": {
+          "name": "Minimum SoC",
+          "description": "Reserve the battery keeps for outages (%). Moves at most 5 points per change."
+        },
+        "max_soc": {
+          "name": "Maximum SoC",
+          "description": "Highest state of charge the strategy charges to (%). Moves at most 5 points per change."
+        },
+        "battery_soc_needed": {
+          "name": "Overnight SoC needed",
+          "description": "Charge held back in the evening to run the house overnight (%). Moves at most 5 points per change."
+        },
+        "battery_soc_ac": {
+          "name": "AC overnight SoC",
+          "description": "Charge reserved for air-conditioning on hot nights (%). Moves at most 5 points per change."
+        },
+        "always_import_soc": {
+          "name": "Always-import SoC",
+          "description": "Battery level at which to always import (%). Moves at most 5 points per change."
+        },
+        "c_rating": {
+          "name": "C-rating",
+          "description": "Hours the battery is assumed to take to fully charge or discharge. A planning estimate, not a power limit."
+        },
+        "good_sun_hour": {
+          "name": "Solar fill trust",
+          "description": "How much of the battery today's forecast solar must fill before the strategy relies on sun instead of cheap imports (%). 0 turns it off."
+        },
+        "default_export": {
+          "name": "Export price guide",
+          "description": "Starting hint for the export threshold (¢/kWh). Lowering it needs the acknowledgment below."
+        },
+        "min_export_margin": {
+          "name": "Export margin",
+          "description": "When above 0, sell whenever the price beats the expected recharge cost by this margin (¢/kWh), instead of using the export price guide."
+        },
+        "import_factor": {
+          "name": "Import factor",
+          "description": "How readily the strategy imports from the grid."
+        },
+        "grid_measure": {
+          "name": "Grid measure",
+          "description": "Deye inverters only: use the grid CT measurement or the calculated load balance."
+        },
+        "ev_export_limit": {
+          "name": "EV export limit",
+          "description": "Lowest vehicle charge (%) a vehicle-to-grid discharge may reach. Lowering it moves at most 5 points per change; raising it can be immediate."
+        },
+        "ev_daytime_charge": {
+          "name": "Daytime EV charging",
+          "description": "1 lets a managed EV charger run at full power through the middle of the day; 0 turns that off."
+        },
+        "ev_daytime_charge_start_hour": {
+          "name": "Daytime EV start hour",
+          "description": "Local hour the daytime EV charging window opens."
+        },
+        "ev_daytime_charge_max_price": {
+          "name": "Daytime EV price cap",
+          "description": "Buy price (¢/kWh) above which daytime EV charging backs off."
+        },
+        "ev_day_charge_kwh": {
+          "name": "EV energy by day",
+          "description": "Energy the daytime EV window may put into the car (kWh)."
+        },
+        "ev_night_charge": {
+          "name": "Overnight EV charging",
+          "description": "1 gives a managed EV charger the cheapest overnight slots; 0 turns that off."
+        },
+        "ev_charge_kwh": {
+          "name": "EV energy per day",
+          "description": "Energy to put into the car each day, by day and overnight together (kWh)."
+        },
+        "ev_night_charge_start_hour": {
+          "name": "Overnight EV start hour",
+          "description": "Local hour the overnight EV window opens."
+        },
+        "ev_night_charge_end_hour": {
+          "name": "Overnight EV end hour",
+          "description": "Local hour the overnight EV window closes (exclusive)."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "Why you're making the change. Powston keeps it in the tuning history."
+        },
+        "preview": {
+          "name": "Preview",
+          "description": "Check the change and return what would change, without writing anything."
+        },
+        "acknowledge_below_advised_guide": {
+          "name": "Acknowledge lower export guide",
+          "description": "Confirm that you want to lower the export price guide."
+        }
+      }
+    },
+    "cancel_scheduled_change": {
+      "name": "Cancel scheduled change",
+      "description": "Cancel a scheduled hold or tuning change. Canceling an active hold ends it now.",
+      "fields": {
+        "change_id": {
+          "name": "Change ID",
+          "description": "The change's ID, from the Scheduled changes sensor's attributes."
+        }
       }
     }
   }

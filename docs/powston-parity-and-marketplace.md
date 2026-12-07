@@ -3,7 +3,8 @@
 Status (2026-12-07): **Marketplace prep merged to `main` and released as
 [`0.2.0`](https://github.com/rbollar/ha-powston/releases/tag/0.2.0)** (commit
 `a4c7270`, CI run 47744747796 all green). Catalog PR to `hacs/default` not opened
-yet. Parity work not started.
+yet. Parity work: **tuning writes, scheduled-change cancel and `exportLimit` built on
+branch `tuning-writes`** (2026-12-08), tested against mocks; no live write yet.
 
 **Catalog PR opened 2026-12-07: <https://github.com/hacs/default/pull/15839>**
 (user: "Yes"). All 14 catalog checks pass; it's waiting for HACS team review, which
@@ -211,6 +212,75 @@ warnings**, which plain hassfest only prints:
 re-ran the checks, and they passed. Release `0.2.0` still has the old logo, but the
 catalog validates `main`.
 
+## Tuning writes (branch `tuning-writes`, 2026-12-08)
+
+User decisions:
+- "Yes." (2026-12-08) to this design: tuning values as read-only sensors; changes only
+  through a `powston.update_tuning` service that enforces Powston's rules, with no
+  sliders; a cancel service plus a scheduled-changes sensor; `export_limit` on manual
+  actions; writes tested on mocks first, and the user asked before any live change.
+
+What was built:
+- `tuning.py`: the 20 tunable keys (field → Powston key, range, rule) and the rules:
+  - SOC keys (`min_soc`, `max_soc`, `BATTERY_SOC_NEEDED`, `BATTERY_SOC_AC`,
+    `ALWAYS_IMPORT_SOC`) move ≤ 5 points per change, and are refused when Powston
+    reports no current value.
+  - `EV_EXPORT_LIMIT` is limited only when lowered.
+  - Any decrease of `DEFAULT_EXPORT` needs `acknowledge_below_advised_guide`. This is
+    stricter than MCP, which refuses only below an "advised band" REST doesn't expose.
+  - Not offered: P2P keys (their hour encodings differ between MCP, 1–24 exclusive,
+    and the training schema, 0–24), `OVERNIGHT_LOAD_*`, `regex_pattern` (it disables
+    Powston validation), and legacy EV keys.
+  - EV hours use MCP's 0–23 ranges, not the schema's 0–47 legacy encoding.
+- `powston.update_tuning`: GETs `training_parameters/{site}` fresh at call time (not
+  the coordinator cache), checks, then POSTs **only the changed keys** plus `reason`.
+  `preview: true` returns the from→to diff without writing (`SupportsResponse.OPTIONAL`).
+- `powston.schedule_change` with `kind: tuning` runs the same checks on keys it knows.
+  Unknown keys, such as P2P, pass through to Powston.
+- `powston.cancel_scheduled_change` → `DELETE scheduled_changes/{site}/{change_id}`.
+- `set_manual_action` `export_limit` → body `exportLimit`, sent only when set (the
+  spec types it as a non-nullable boolean).
+- Sensors: 9 diagnostic tuning sensors (created disabled when the value is missing at
+  setup), and **Scheduled changes** (count; the items as returned in `changes`).
+- Tests: `tests/test_tuning.py`, 16 tests. All 22 pass locally on HA 2026.10.4 /
+  Python 3.14.
+
+Evidence, read-only via MCP, site 65 (2026-12-08):
+- `get_tuning_parameters`: `min_soc` 5, `BATTERY_SOC_NEEDED` 80, `BATTERY_SOC_AC` 0,
+  `ALWAYS_IMPORT_SOC` 20, EV values as defaults. `max_soc`, `c_rating` and
+  `DEFAULT_EXPORT` have no current value. All are "effective default/site setting
+  (not explicitly in the script)". `tuning_safety.max_soc_step_percentage_points`: 5.
+- `get_tuning_history`: every recorded change is "Powston auto-tuner", the last on
+  2026-07-21. The auto-tuner moves values freely (`ALWAYS_IMPORT_SOC` 38 → 61), so
+  the 5-point rule is Powston's rule for agents, not a server limit.
+- `get_code_edit_history`: the site runs **"v10.1.0 Orchestrator executor (slim)"**,
+  last edited by the user 2026-10-15. The spec says `POST training_parameters`
+  "update[s] the PowstonAutoTuned user code for the site's primary inverter", so on
+  this site **tuning writes may have no effect** unless the Orchestrator reads them.
+  The service response warns when the running script isn't `PowstonAutoTuned`.
+- `list_scheduled_changes`: none queued.
+
+Unknowns that block a live write:
+1. **Does a partial POST reset omitted keys?** `TrainingParametersRequest` declares
+   defaults (`min_soc` 0, `max_soc` 100, `BATTERY_SOC_NEEDED` 80, `ALWAYS_IMPORT_SOC`
+   20, `DEFAULT_EXPORT` 20, `c_rating` 5). If the server fills them in, a one-key POST
+   would rewrite the others. The history holds no partial write to check against.
+2. **Does REST GET return effective values or schema defaults?** The response schema
+   defaults `min_soc` to 0, while MCP reports 5. The 5-point check needs the real
+   value. Compare one read-only REST GET with the MCP values above.
+3. **Response shape of `GET scheduled_changes`** (unpublished). The client accepts a
+   list or `{"scheduled_changes": [...]}`.
+
+Live test plan (needs the user's OK): (a) a read-only REST GET of
+`training_parameters/65`, compared with MCP; (b) one no-op write, setting a key to its
+current value, then diffing `get_tuning_parameters` and `get_tuning_history` before
+and after. Don't use `max_soc` (no current value), and don't plan "one point and
+back": the write turns an effective default into an explicit value in the script.
+
+Also seen: the integration calls `device_registry.async_get_or_create` with
+`via_device`, deprecated and "will stop working in Home Assistant 2027.8.0"
+(`switch.py` line 44 path). This predates this work.
+
 ## Open items
 
 - [ ] User decision: which parity gaps to build.
@@ -223,6 +293,9 @@ catalog validates `main`.
       47745887753 was green with no BRAND_IMAGES warnings. The catalog PR's links now
       point at 0.2.1 and that run.
 - [ ] Consider making our own CI fail on hassfest brand warnings, as the catalog does.
+- [ ] Tuning writes: run the live test plan above, with the user's OK, before merging
+      `tuning-writes`.
+- [ ] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
 - [ ] Check response-field drift against a live site (read-only).

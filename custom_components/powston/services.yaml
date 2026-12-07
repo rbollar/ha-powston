@@ -66,6 +66,9 @@ set_manual_action:
       example: '{"feed_in_power_limitation": 5000}'
       selector:
         object:
+    export_limit:
+      selector:
+        boolean:
 
 publish_mqtt_data:
   target:
@@ -131,3 +134,166 @@ schedule_change:
       default: false
       selector:
         boolean:
+
+update_tuning:
+  target:
+    entity:
+      integration: powston
+  fields:
+    min_soc:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    max_soc:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    battery_soc_needed:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    battery_soc_ac:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    always_import_soc:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    c_rating:
+      selector:
+        number:
+          min: 0
+          max: 10
+          unit_of_measurement: "h"
+          mode: box
+    good_sun_hour:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    default_export:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "¢/kWh"
+          mode: box
+    min_export_margin:
+      selector:
+        number:
+          min: 0
+          max: 20
+          unit_of_measurement: "¢/kWh"
+          mode: box
+    import_factor:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.1
+          mode: box
+    grid_measure:
+      selector:
+        select:
+          options:
+            - ZERO_EXPORT_TO_CT
+            - ZERO_EXPORT_TO_LOAD
+    ev_export_limit:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    ev_daytime_charge:
+      selector:
+        number:
+          min: 0
+          max: 1
+          mode: box
+    ev_daytime_charge_start_hour:
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    ev_daytime_charge_max_price:
+      selector:
+        number:
+          min: 0
+          max: 200
+          unit_of_measurement: "¢/kWh"
+          mode: box
+    ev_day_charge_kwh:
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "kWh"
+          mode: box
+    ev_night_charge:
+      selector:
+        number:
+          min: 0
+          max: 1
+          mode: box
+    ev_charge_kwh:
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "kWh"
+          mode: box
+    ev_night_charge_start_hour:
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    ev_night_charge_end_hour:
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    reason:
+      example: "Holding more overnight during the heatwave"
+      selector:
+        text:
+    preview:
+      default: false
+      selector:
+        boolean:
+    acknowledge_below_advised_guide:
+      default: false
+      selector:
+        boolean:
+
+cancel_scheduled_change:
+  target:
+    entity:
+      integration: powston
+  fields:
+    change_id:
+      required: true
+      selector:
+        number:
+          mode: box
