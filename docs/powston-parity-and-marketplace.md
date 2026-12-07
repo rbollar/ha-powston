@@ -1,0 +1,212 @@
+# Powston feature parity and Home Assistant Marketplace listing
+
+Status (2026-12-07): **Marketplace prep committed on branch
+`powston-parity-marketplace`, not yet pushed.** Parity work not started.
+
+Two goals, set by the user on 2026-12-07:
+
+1. "make sure we're current with all of Powston's latest features, including their
+   api and mcp read and write"
+2. "look at making it available via the HA Marketplace"
+
+## Baseline
+
+- Released: `v0.1.0` (GitHub release, 2026-09-02). `manifest.json` `version` is
+  `0.1.0`. `main` is three commits ahead of the tag (brand logo, site-device
+  ordering fix, README).
+- REST client: `custom_components/powston/api.py`. Live data: `mqtt.py`
+  (aiomqtt to `mqtt.powston.com:8883`).
+- CI: `.github/workflows/validate.yml` (hassfest, HACS action, pytest, ruff). GitHub
+  had disabled it for inactivity after the 2026-11-02 run. The user said "re-enable
+  and run the validate workflow on GitHub", so on 2026-12-07 it was re-enabled and
+  run on `main`: all four jobs passed (run 47743660112). That run's pytest job
+  installed **HA 2026.2.3**, because Python 3.13 can't install newer HA. The branch
+  moves the test job to Python 3.14.
+
+## Part 1: Powston API and MCP
+
+### Sources (fetched 2026-12-07)
+
+- OpenAPI: `https://app.powston.com/api/openapi.json` (public, no credential).
+  The spec describes itself as "currently undocumented officially".
+- Agent setup and MCP tool list: `https://app.powston.com/api/agent-setup/prompt.md`
+- MCP endpoint: `https://app.powston.com/api/mcp`. Versioned aliases `/api/mcp/1`,
+  `/api/mcp/2`, … serve the same server.
+
+### Credentials: what can reach what
+
+| Credential | MCP | REST |
+|---|---|---|
+| OAuth connector token | Scope-checked: `read:site` by default, plus `write:tuning` / `write:holds` if the user opts in | **No.** "confined to the scope-checked MCP and Google Home interfaces" |
+| Profile API key (what this integration uses) | Read-only | **Full account authority** |
+
+So the integration must keep using REST with the Profile key. It cannot use MCP
+OAuth. The README should warn that the key it asks for has full account authority.
+Today it only says where to find the key.
+
+### Endpoints this integration uses: all still present
+
+`user`, `sites`, `site/{id}`, `inverters/{site_id}`, `runtime_params/{inv}`,
+`inverter_params/{inv}`, `inverter_action/{inv}`, `my_price/{site}`,
+`site_statistics/{site}`, `manual_actions/{inv}`, `set_manual_action/{inv}`,
+`user_codes/{inv}`, `enable_code/{id}`, `disable_code/{id}`,
+`scheduled_changes/{site}` (GET and POST).
+
+Request bodies checked against the spec:
+
+- `set_manual_action` (`NewManualAction`) has a new boolean **`exportLimit`**.
+  The client doesn't send it.
+- `scheduled_changes` POST (`ScheduleRequest`): `kind`, `inverter_id`, `mode`,
+  `start`, `end`, `effective_at`, `params`, `acknowledge_below_advised_guide`,
+  `reason`, `notes`. The service already exposes `acknowledge_below_advised_guide`.
+- `disable_code`: the spec shows no request-body schema, but the description
+  documents the optional JSON body `{resume_at, reason, note}`. That matches what
+  the client sends, so this is not a bug.
+
+**Unverified:** response-field drift for these endpoints, and MQTT topic and
+payload drift. MQTT has no published spec.
+
+### MCP tool → REST → integration coverage
+
+| MCP tool | REST equivalent | In the integration? |
+|---|---|---|
+| `get_site_snapshot`, `get_battery_soc` | `runtime_params`, `site_data/{site}`, MQTT | Yes |
+| `get_current_price` | `my_price`, `aemo/{state}`, `current_price/{state}` | Yes |
+| `get_today_summary` | `site_statistics` (yesterday only) | Partly: no "today so far" |
+| `get_upcoming_actions` | `inverter_actions_summary/{inv}`? (needs checking) | No |
+| `get_inverter_status`, `get_inverter_connection` | `inverter/{inv}`, `diagnose/runtime/{inv}` | Partly: no connection verdict |
+| `get_command_history` | `inverter_actions/{inv}` | No |
+| `get_tuning_parameters` / **`update_tuning_parameters`** | `GET/POST training_parameters/{site}` | **No** |
+| `list_scheduled_changes` | `GET scheduled_changes/{site}` | Client only, no entity |
+| **`schedule_tuning_change`**, **`schedule_battery_hold`** | `POST scheduled_changes/{site}` | Yes (`powston.schedule_change`) |
+| **`cancel_scheduled_change`** | `DELETE scheduled_changes/{site}/{change_id}` | **No** |
+| `get_p2p_starter_plan` | `p2p_guide/{site}`; settings via `GET/POST p2p_settings/{site}` | No |
+| `get_occupancy_signal` | `site/{site}/occupancy_signal` | No |
+| `get_roi` | `market_roi/{inv}` | No |
+| `get_bill_to_date`, `get_bill_day_detail`, `get_meter_match` | Unclear: `meter_records`, `day_rates`, `meter_inverter_data` may cover them | No |
+| `get_ev_charger`, `search_ev_models` | No public REST path found (`/api/ev_models` is referenced by MCP but not in the spec) | No |
+| `get_decision_code`, `simulate_decision_code`, `get_code_edit_history` | `current_user_code`, `sim_code`, `test_code` | Script on/off switches only |
+| `report_problem`, `get_support_history`, `get_release_notes`, `get_controller_help` | None useful to HA | Out of scope |
+
+Bold = write tools. MCP gates them behind the opt-in scopes. Its tuning writes
+are a two-step preview and confirm, and its safety rules cap SOC moves at 5
+points per step and refuse lowering `DEFAULT_EXPORT` below the advised band
+without `acknowledge_below_advised_guide`. Over REST with a Profile key, the
+integration would have to enforce any such guardrails itself.
+
+`POST training_parameters` keys: `min_soc`, `max_soc`, `c_rating`,
+`BATTERY_SOC_NEEDED`, `BATTERY_SOC_AC`, `ALWAYS_IMPORT_SOC`, `GOOD_SUN_HOUR`,
+`DEFAULT_EXPORT`, `MIN_EXPORT_MARGIN`, `IMPORT_FACTOR`, `GRID_MEASURE`, the
+`EV_*` keys (charge kWh, day and night windows, max price, export limit), the
+`P2P_*` keys, and the `OVERNIGHT_LOAD_*` model keys, plus `reason` and
+`regex_pattern`. MCP also accepts EV km-budget keys (`EV_OVERNIGHT_KM`,
+`EV_DAYTIME_KM`, `EV_MODEL_ID`, `EV_KWH_PER_100KM`), but those are stored on the
+EV charger and are not in the REST schema.
+
+### Other changes worth knowing
+
+- `POST /api/site/rename` can **rotate a site's MQTT password** (admin-only). The
+  integration stores the MQTT password in the config entry at setup and never
+  refreshes it. After a rotation, MQTT auth fails and the integration falls back
+  to REST. Re-reading `site/{id}` when MQTT auth fails would fix this.
+- `GET /api/fleet/latest_action` gives the freshest action across all of the
+  user's sites.
+
+## Part 2: Home Assistant Marketplace
+
+### What it is (sources fetched 2026-12-07)
+
+- HA 2026.11 built the Marketplace into Home Assistant. It replaces HACS, and HACS
+  can't be installed on 2026.11+. Downloads made with HACS stay installed and keep
+  getting updates.
+- Since 2026-12-01, Core accepts no new integrations. New integrations go to the
+  Marketplace.
+- **The catalog is still `hacs/default`.** You get in by adding
+  `rbollar/ha-powston` alphabetically to the `integration` file in a pull request
+  from a personal account. Only the repository owner or a major contributor may
+  open it. The PR template needs a link to the latest release, a passing HACS action
+  run without `ignore`, and a passing hassfest run.
+- Review "still take[s] months".
+- Docs: <https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/>,
+  <https://contributors.home-assistant.io/marketplace/guides/catalog/>,
+  <https://contributors.home-assistant.io/marketplace/reference/validation/>,
+  <https://contributors.home-assistant.io/marketplace/guides/releases/>,
+  <https://hacs.xyz/docs/marketplace/>, <https://hacs.xyz/docs/publish/include>
+
+### Readiness check
+
+| Requirement | State |
+|---|---|
+| Public GitHub repo, MIT license, issues on, description, topics | ✅ |
+| `hacs.json` with `name` | ✅ (`homeassistant: 2025.6.0`) |
+| manifest `domain`, `name`, `version`, `documentation`, `issue_tracker`, `codeowners` | ✅ |
+| `custom_components/powston/brand/icon.png` | ✅ (plus `icon@2x.png` and `logo.png`) |
+| `translations/en.json` | ✅ |
+| Full GitHub release whose tag matches the manifest version | ⚠️ `v0.1.0` exists, but `main` has moved. Cut a new release. Whether a `v` prefix counts as "matching" isn't documented; HACS has always accepted it. |
+| Passing hassfest and HACS runs | ⚠️ The workflow is disabled for inactivity. Re-enable it and run it. |
+| Optional manifest `connectivity` (e.g. `["cloud"]`) and `categories` (1–3) | ❌ Missing. An unknown value fails the HACS action, so check the reference pages for allowed values first. |
+| README | ⚠️ It still says "HACS" and links `hacs_repository`. The Marketplace My link is `marketplace_repository`. |
+| CI test target | ⚠️ Python 3.13 with an unpinned `homeassistant`. HA 2026.11 may need 3.14, so check which version pip resolves. |
+
+## Marketplace prep done (branch, 2026-12-07)
+
+The user asked to "start the Marketplace prep on this branch".
+
+- `manifest.json`: `"categories": ["energy.solar_batteries", "energy.energy_prices"]`,
+  `"connectivity": ["cloud", "mqtt"]`, `version` `0.2.0`. Keys ordered domain, name,
+  then alphabetical. `iot_class` stays `cloud_push`, because MQTT is the main data
+  path.
+  - Allowed connectivity values: bluetooth, cloud, dali, dect, enocean, esphome,
+    homekit, host, infrared, insteon, knx, lorawan, matter, modbus, mqtt, network,
+    onewire, rf, serial, x10, zigbee, zwave. `mqtt` is "Devices and services that
+    talk through an MQTT broker".
+  - Energy categories: `energy.backup_power`, `energy.energy_prices`,
+    `energy.ev_charging`, `energy.meters_monitoring`, `energy.solar_batteries`.
+    Don't list a category next to one of its own subcategories.
+- README: Marketplace My link badge
+  (`https://my.home-assistant.io/redirect/marketplace_repository/?owner=rbollar&repository=ha-powston&category=integration`),
+  HACS steps kept for 2026.10 and earlier, and an API key warning. The CI badge and
+  the install section are wrapped in `<!-- ha-marketplace:exclude-start -->` …
+  `<!-- ha-marketplace:exclude-end -->`, which the Marketplace honors from HA 2026.12.
+- Release tag: the releases guide says "use the same version in `manifest.json` as
+  in the tag" and never mentions a `v` prefix. Tag the next release **`0.2.0`**,
+  without the `v`, to match exactly.
+- Sources: <https://contributors.home-assistant.io/blog/2026/12/03/marketplace-connectivity/>,
+  <https://contributors.home-assistant.io/blog/2026/11/25/leave-readme-sections-out-of-the-marketplace/>,
+  <https://contributors.home-assistant.io/core/integrations/connectivity/>,
+  <https://contributors.home-assistant.io/core/integrations/categories/>,
+  <https://contributors.home-assistant.io/marketplace/reference/repository-structure/>
+
+## Open items
+
+- [ ] User decision: which parity gaps to build.
+- [ ] Push the branch and get a green CI run with the new manifest keys and Python
+      3.14. Unknown keys or values fail the HACS action.
+- [ ] Merge, publish GitHub release `0.2.0`, and open the `hacs/default` PR (add
+      `rbollar/ha-powston` alphabetically to `integration`, from the personal
+      account, linking the release and the passing runs). This is public, so it needs
+      the user's go-ahead.
+- [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
+      128–256 px) and dark variants. Only `icon.png` is required.
+- [ ] Check response-field drift against a live site (read-only).
+
+## Recipes
+
+```bash
+# Endpoint list from the public spec
+curl -s https://app.powston.com/api/openapi.json -o openapi.json
+python3 -c "import json;d=json.load(open('openapi.json'))
+for p,o in d['paths'].items():
+  for m,x in o.items(): print(m.upper(),p,'|',x.get('summary',''))"
+
+# Request schema for one endpoint
+python3 -c "import json;d=json.load(open('openapi.json'));S=d['components']['schemas'];print(sorted(S['TrainingParametersRequest']['properties']))"
+
+# MCP tool list and auth rules
+curl -s https://app.powston.com/api/agent-setup/prompt.md
+
+# CI state, re-enable and run
+gh workflow list --all
+gh workflow enable validate.yml && gh workflow run validate.yml
+gh release list
+```

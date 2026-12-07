@@ -1,7 +1,8 @@
 # Powston for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 [![Validate](https://github.com/rbollar/ha-powston/actions/workflows/validate.yml/badge.svg)](https://github.com/rbollar/ha-powston/actions/workflows/validate.yml)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+<!-- ha-marketplace:exclude-end -->
 
 A Home Assistant integration for [Powston](https://powston.com.au) battery intelligence.
 
@@ -42,9 +43,22 @@ Services:
 
 A repair issue is raised if Powston reports the subscription as inactive.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (recommended)
+### Home Assistant Marketplace (2026.11 and later)
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rbollar&repository=ha-powston&category=integration)
+
+1. Click the button above. It opens this repository in your Home Assistant's Marketplace.
+2. Install the integration from the page that opens
+3. Restart Home Assistant
+4. Continue with [Setup](#setup) below
+
+Once Powston is accepted into the Marketplace catalog, you can also search the
+Marketplace for **Powston** instead of using the button.
+
+### HACS (Home Assistant 2026.10 and earlier)
 
 [![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rbollar&repository=ha-powston&category=integration)
 
@@ -54,13 +68,14 @@ A repair issue is raised if Powston reports the subscription as inactive.
 4. Restart Home Assistant
 5. Continue with [Setup](#setup) below
 
-Until the integration is accepted into the HACS default store, the custom-repository
-step is required; after that, step 2 goes away.
+When you upgrade to 2026.11, Home Assistant moves anything you installed with HACS
+into the Marketplace. It stays installed and keeps getting updates.
 
 ### Manual
 
 Copy `custom_components/powston` into your Home Assistant `custom_components`
 directory and restart.
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
@@ -70,6 +85,10 @@ You only need your **Powston API key** (Powston app → profile → API key). Th
 integration validates it, lists your sites, and reads the site's MQTT username and
 password from your account. If your account has more than one site, pick one; add
 the integration again for another site.
+
+Treat the API key like a password. On Powston's REST API it has full authority over
+your account, not just read access, so don't share it or paste it anywhere public.
+Home Assistant stores it in its own configuration.
 
 ### Options
 

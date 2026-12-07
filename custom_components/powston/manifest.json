@@ -1,13 +1,27 @@
 {
   "domain": "powston",
   "name": "Powston",
-  "codeowners": ["@rbollar"],
+  "categories": [
+    "energy.solar_batteries",
+    "energy.energy_prices"
+  ],
+  "codeowners": [
+    "@rbollar"
+  ],
   "config_flow": true,
+  "connectivity": [
+    "cloud",
+    "mqtt"
+  ],
   "documentation": "https://github.com/rbollar/ha-powston",
   "integration_type": "hub",
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/rbollar/ha-powston/issues",
-  "loggers": ["aiomqtt"],
-  "requirements": ["aiomqtt==2.5.1"],
-  "version": "0.1.0"
+  "loggers": [
+    "aiomqtt"
+  ],
+  "requirements": [
+    "aiomqtt==2.5.1"
+  ],
+  "version": "0.2.0"
 }
