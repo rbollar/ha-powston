@@ -20,7 +20,7 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from .conftest import RUNTIME
+from .conftest import PARAMS, RUNTIME
 
 ENTRY_DATA = {
     CONF_API_KEY: "abc",
@@ -173,3 +173,21 @@ async def test_rest_fallback_when_mqtt_quiet(hass: HomeAssistant, mock_api: Asyn
     runtime.handle_mqtt_inverter(73009, RUNTIME)
     await runtime.async_refresh()
     assert mock_api.get_runtime_params.await_count == calls_before + 1
+
+
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_telemetry_stale_hold_absent_is_off(hass: HomeAssistant, mock_api: AsyncMock) -> None:
+    """Powston drops telemetry_stale_hold when the hold clears; absent must read off, not unavailable."""
+    mock_api.get_inverter_params.return_value = {
+        k: v for k, v in PARAMS.items() if k != "telemetry_stale_hold"
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, options={CONF_MQTT_ENABLED: True}, unique_id="65"
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = hass.states.get("binary_sensor.powston_logger1000_73009_telemetry_stale_hold")
+    assert state is not None
+    assert state.state == "off"

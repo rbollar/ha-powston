@@ -257,4 +257,6 @@ user's decision script, with the reason "Stale telemetry: logger fallback aggreg
 all 7 holds of 2026-11-08..12-08, while `telemetry_stale_hold` and the reason text agreed 7 of 7. Rick's HA uses
 the new sensor to power-cycle the dongle after a 20-minute hold (ha-config `docs/powston-stale-telemetry-2026-09.md`).
 Requested by Rick (2026-12-08): "Yes" to exposing the real hold flag rather than matching reason text.
-Tests: 6 passed locally (Python 3.14, pytest-homeassistant-custom-component); ruff clean.
+Absent means off: Powston drops the key when a hold clears (true -> absent, 2026-09-18), and the generic flag
+reader would have shown `unavailable` outside every hold. Test `test_telemetry_stale_hold_absent_is_off` fails
+on the generic reader and passes on the fix. Tests: 7 passed locally (Python 3.14); ruff clean.

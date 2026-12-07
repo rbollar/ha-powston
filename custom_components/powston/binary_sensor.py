@@ -37,6 +37,15 @@ def _flag(key: str) -> Callable[[dict[str, Any]], bool | None]:
     return getter
 
 
+def _flag_absent_false(key: str) -> Callable[[dict[str, Any]], bool]:
+    """For flags Powston only sends while they are set (it drops the key rather than sending false)."""
+
+    def getter(d: dict[str, Any]) -> bool:
+        return bool(d.get(key))
+
+    return getter
+
+
 INVERTER_BINARY_SENSORS: tuple[PowstonBinarySensorDescription, ...] = (
     PowstonBinarySensorDescription(
         key="telemetry_stale",
@@ -47,13 +56,14 @@ INVERTER_BINARY_SENSORS: tuple[PowstonBinarySensorDescription, ...] = (
     ),
     # Powston's acted-on flag: while it is true the platform holds `auto` ahead of the user's decision
     # script ("Stale telemetry: logger fallback aggregate incomplete … [powston:stale-telemetry]").
-    # Distinct from `telemetry_stale`, which stays false through these holds.
+    # Distinct from `telemetry_stale`, which stays false through these holds. Powston drops the key when the
+    # hold clears (true -> absent, 2026-09-18), so absent means off, not unavailable.
     PowstonBinarySensorDescription(
         key="telemetry_stale_hold",
         name="Telemetry stale hold",
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_flag("telemetry_stale_hold"),
+        value_fn=_flag_absent_false("telemetry_stale_hold"),
     ),
     PowstonBinarySensorDescription(
         key="price_stale",
