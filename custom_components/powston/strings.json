@@ -87,6 +87,12 @@
     },
     "cancel_failed": {
       "message": "Powston could not cancel the scheduled change: {error}"
+    },
+    "tuning_unknown_fields": {
+      "message": "Unknown tuning fields: {fields}. Use the lowercase field names, for example default_export."
+    },
+    "tuning_grid_measure_deye": {
+      "message": "Grid measure only applies to Deye inverters, and this site has none."
     }
   },
   "services": {

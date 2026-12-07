@@ -238,11 +238,20 @@ class PowstonParamsCoordinator(DataUpdateCoordinator[ParamsData]):
             fetched += 1
             return result
 
+        async def optional(coro, default):
+            # Tuning and scheduled changes may need control rights the key's account
+            # lacks. A refusal there must not mark the whole entry as needing reauth.
+            try:
+                return await coro
+            except PowstonError as err:
+                _LOGGER.debug("Optional Powston REST call failed: %s", err)
+                return default
+
         try:
             price = await safe(self.api.get_my_price(self.site_id), prev.price)
             stats = await safe(self.api.get_site_statistics(self.site_id), prev.stats)
-            tuning = await safe(self.api.get_training_parameters(self.site_id), prev.tuning)
-            scheduled = await safe(self.api.get_scheduled_changes(self.site_id), prev.scheduled)
+            tuning = await optional(self.api.get_training_parameters(self.site_id), prev.tuning)
+            scheduled = await optional(self.api.get_scheduled_changes(self.site_id), prev.scheduled)
             inverters: dict[int, dict[str, Any]] = {}
             manual: dict[int, dict[str, Any] | None] = {}
             codes: dict[int, list[dict[str, Any]]] = {}

@@ -8,9 +8,10 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
 
-from custom_components.powston.api import PowstonApi
+from custom_components.powston.api import PowstonApi, PowstonAuthError
 from custom_components.powston.const import DOMAIN
 from custom_components.powston.tuning import plan_changes, script_warnings
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
@@ -247,3 +248,40 @@ async def test_api_scheduled_changes_shapes() -> None:
     assert await api.get_scheduled_changes(65) == [{"id": 1}]
     api._request = AsyncMock(return_value=[{"id": 2}])
     assert await api.get_scheduled_changes(65) == [{"id": 2}]
+
+
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_tuning_refusal_does_not_force_reauth(
+    hass: HomeAssistant, mock_api: AsyncMock
+) -> None:
+    """A 403 on the tuning or scheduled-changes reads must not break the entry."""
+    mock_api.get_training_parameters.side_effect = PowstonAuthError("Forbidden (403)")
+    mock_api.get_scheduled_changes.side_effect = PowstonAuthError("Forbidden (403)")
+    entry = await _setup(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.powston_logger1000_73009_battery_state_of_charge") is not None
+    assert hass.states.get("sensor.powston_bollar_scheduled_changes").state == "0"
+
+
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_update_tuning_rejects_unknown_fields(
+    hass: HomeAssistant, mock_api: AsyncMock
+) -> None:
+    await _setup(hass)
+    with pytest.raises(ServiceValidationError, match="Unknown tuning fields: DEFAULT_EXPORT"):
+        await hass.services.async_call(
+            DOMAIN,
+            "update_tuning",
+            {"min_soc": 6, "DEFAULT_EXPORT": 5},
+            blocking=True,
+            return_response=True,
+        )
+    with pytest.raises(ServiceValidationError, match="Deye"):
+        await hass.services.async_call(
+            DOMAIN,
+            "update_tuning",
+            {"grid_measure": "ZERO_EXPORT_TO_CT"},
+            blocking=True,
+            return_response=True,
+        )
+    mock_api.post_training_parameters.assert_not_awaited()

@@ -242,8 +242,17 @@ What was built:
   spec types it as a non-nullable boolean).
 - Sensors: 9 diagnostic tuning sensors (created disabled when the value is missing at
   setup), and **Scheduled changes** (count; the items as returned in `changes`).
-- Tests: `tests/test_tuning.py`, 16 tests. All 22 pass locally on HA 2026.10.4 /
-  Python 3.14.
+- Hardening after review:
+  - The tuning and scheduled-changes **reads are optional**: any Powston error keeps
+    the previous value. Without this, a 403, for example from missing control rights,
+    would have raised `ConfigEntryAuthFailed` and pushed every existing install into
+    reauth.
+  - `update_tuning` **rejects unknown fields**, such as a typo or `DEFAULT_EXPORT` in
+    Powston's spelling, instead of dropping them.
+  - Every targeted site is checked before anything is written.
+  - `grid_measure` is refused unless the site has a Deye inverter ("DEYE brand only").
+- Tests: `tests/test_tuning.py`, 18 tests. All 24 pass locally on HA 2026.10.4 /
+  Python 3.14, **on mocks only**. No REST call to these endpoints has been made.
 
 Evidence, read-only via MCP, site 65 (2026-12-08):
 - `get_tuning_parameters`: `min_soc` 5, `BATTERY_SOC_NEEDED` 80, `BATTERY_SOC_AC` 0,
@@ -271,11 +280,38 @@ Unknowns that block a live write:
 3. **Response shape of `GET scheduled_changes`** (unpublished). The client accepts a
    list or `{"scheduled_changes": [...]}`.
 
-Live test plan (needs the user's OK): (a) a read-only REST GET of
-`training_parameters/65`, compared with MCP; (b) one no-op write, setting a key to its
-current value, then diffing `get_tuning_parameters` and `get_tuning_history` before
-and after. Don't use `max_soc` (no current value), and don't plan "one point and
-back": the write turns an effective default into an explicit value in the script.
+Live test plan (each step needs the user's OK):
+
+1. **Read-only REST GETs.** The user runs these with the key in an environment
+   variable, so it never enters a transcript:
+   ```bash
+   export POWSTON_KEY=...   # Powston app → profile → API key
+   for p in training_parameters/65 scheduled_changes/65 tuning_user_code/73009 user_codes/73009; do
+     echo "== $p"; curl -s -H "Authorization: Bearer $POWSTON_KEY" "https://app.powston.com/api/$p"; echo
+   done
+   ```
+   These settle three things:
+   - Whether GET returns effective values or schema defaults. Compare with MCP above:
+     `min_soc` 5 vs 0. If it returns schema defaults, the tuning sensors and the step
+     check are both wrong.
+   - Whether the endpoints answer at all, or return 403.
+   - The `scheduled_changes` response shape.
+
+   They also show whether a `PowstonAutoTuned` code exists, and which code is enabled.
+2. **The MCP read is not the write target on site 65.** The POST writes to
+   `PowstonAutoTuned`, but the site runs the Orchestrator. July's history ended with
+   `ALWAYS_IMPORT_SOC` 99 and `BATTERY_SOC_NEEDED` 3, while MCP now reports 20 and 80.
+   So diffing MCP before and after could pass falsely. Read the target directly
+   before and after: `GET tuning_user_code/{inverter_id}` and
+   `GET user_code_vars/{code_id}`.
+3. **Snapshot the `enabled` flags** from `user_codes/{inverter_id}` before and after.
+   Nothing shows whether the POST creates or enables a `PowstonAutoTuned` script on a
+   site running another one. If no `PowstonAutoTuned` code exists, tell the user before
+   asking for any write.
+4. **Only then, one no-op write:** set a key to its current value, then repeat the
+   reads in 1–3. Don't use `max_soc`, which has no current value. Don't plan "one
+   point and back" either: the write turns an effective default into an explicit
+   value in the script.
 
 Also seen: the integration calls `device_registry.async_get_or_create` with
 `via_device`, deprecated and "will stop working in Home Assistant 2027.8.0"

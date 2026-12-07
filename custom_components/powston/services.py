@@ -280,6 +280,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
             await data.params.async_request_refresh()
 
     async def handle_update_tuning(call: ServiceCall) -> ServiceResponse:
+        allowed = set(BY_FIELD) | {ATTR_REASON, ATTR_PREVIEW, ATTR_ACKNOWLEDGE}
+        unknown = sorted(k for k in call.data if k not in allowed and k not in _TARGET_KEYS)
+        if unknown:
+            # Refuse rather than drop: a typo, or a Powston-style key such as
+            # DEFAULT_EXPORT, must not be ignored while the other fields apply.
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="tuning_unknown_fields",
+                translation_placeholders={"fields": ", ".join(unknown)},
+            )
         requested = {
             BY_FIELD[field].api_key: value
             for field, value in call.data.items()
@@ -290,18 +300,28 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 translation_domain=DOMAIN, translation_key="tuning_nothing_requested"
             )
         preview = call.data[ATTR_PREVIEW]
-        results: list[dict[str, Any]] = []
+
+        # Check every targeted site before writing to any of them.
+        planned = []
         for data in _site_targets(hass, call):
+            inverters = data.params.data.inverters if data.params.data else {}
+            if "GRID_MEASURE" in requested and not any(
+                "DEYE" in str(inv.get("manufacturer", "")).upper()
+                for inv in data.inverters.values()
+            ):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="tuning_grid_measure_deye"
+                )
             current = await _fresh_tuning(data)
             plan = plan_changes(
                 current, requested, acknowledge_low_export=call.data[ATTR_ACKNOWLEDGE]
             )
             _raise_if_refused(plan.errors)
-            warnings = script_warnings(
-                [p.get("user_code_name") for p in (data.params.data.inverters or {}).values()]
-                if data.params.data
-                else []
-            )
+            warnings = script_warnings([p.get("user_code_name") for p in inverters.values()])
+            planned.append((data, plan, warnings))
+
+        results: list[dict[str, Any]] = []
+        for data, plan, warnings in planned:
             applied = False
             if plan.changes and not preview:
                 body = plan.body
