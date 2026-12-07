@@ -1,7 +1,9 @@
 # Powston feature parity and Home Assistant Marketplace listing
 
-Status (2026-12-07): **Marketplace prep pushed on branch
-`powston-parity-marketplace`; CI green (run 47744484787).** Parity work not started.
+Status (2026-12-07): **Marketplace prep merged to `main` and released as
+[`0.2.0`](https://github.com/rbollar/ha-powston/releases/tag/0.2.0)** (commit
+`a4c7270`, CI run 47744747796 all green). Catalog PR to `hacs/default` not opened
+yet. Parity work not started.
 
 Two goals, set by the user on 2026-12-07:
 
@@ -192,10 +194,12 @@ The user asked to "start the Marketplace prep on this branch".
 ## Open items
 
 - [ ] User decision: which parity gaps to build.
-- [ ] Merge, publish GitHub release `0.2.0`, and open the `hacs/default` PR (add
-      `rbollar/ha-powston` alphabetically to `integration`, from the personal
-      account, linking the release and the passing runs). This is public, so it needs
-      the user's go-ahead.
+- [x] Merge and publish GitHub release `0.2.0`, without a `v` prefix (user: "Yes",
+      2026-12-07).
+- [ ] Open the `hacs/default` PR: add `rbollar/ha-powston` alphabetically to
+      `integration`, from the personal account, linking release 0.2.0 and the passing
+      HACS and hassfest runs (run 47744747796). This is public, so it needs the
+      user's go-ahead.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
 - [ ] Check response-field drift against a live site (read-only).
