@@ -46,6 +46,11 @@ A repair issue is raised if Powston reports the subscription as inactive.
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
+> **HACS is now the Marketplace.** Starting with Home Assistant 2026.11, the
+> community store is built into Home Assistant and is called the **Marketplace**.
+> HACS can't be installed on 2026.11 or later. If you're on 2026.10 or earlier, use
+> the HACS steps below.
+
 ### Home Assistant Marketplace (2026.11 and later)
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rbollar&repository=ha-powston&category=integration)

@@ -1,7 +1,7 @@
 # Powston feature parity and Home Assistant Marketplace listing
 
-Status (2026-12-07): **Marketplace prep committed on branch
-`powston-parity-marketplace`, not yet pushed.** Parity work not started.
+Status (2026-12-07): **Marketplace prep pushed on branch
+`powston-parity-marketplace`; awaiting CI.** Parity work not started.
 
 Two goals, set by the user on 2026-12-07:
 
@@ -163,7 +163,7 @@ The user asked to "start the Marketplace prep on this branch".
   - Energy categories: `energy.backup_power`, `energy.energy_prices`,
     `energy.ev_charging`, `energy.meters_monitoring`, `energy.solar_batteries`.
     Don't list a category next to one of its own subcategories.
-- README: Marketplace My link badge
+- README: a "HACS is now the Marketplace" note at the top of Installation (user: "note in our readme that it's called Marketplace not HACS now"), Marketplace My link badge
   (`https://my.home-assistant.io/redirect/marketplace_repository/?owner=rbollar&repository=ha-powston&category=integration`),
   HACS steps kept for 2026.10 and earlier, and an API key warning. The CI badge and
   the install section are wrapped in `<!-- ha-marketplace:exclude-start -->` …
