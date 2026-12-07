@@ -45,6 +45,16 @@ INVERTER_BINARY_SENSORS: tuple[PowstonBinarySensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_flag("telemetry_stale"),
     ),
+    # Powston's acted-on flag: while it is true the platform holds `auto` ahead of the user's decision
+    # script ("Stale telemetry: logger fallback aggregate incomplete … [powston:stale-telemetry]").
+    # Distinct from `telemetry_stale`, which stays false through these holds.
+    PowstonBinarySensorDescription(
+        key="telemetry_stale_hold",
+        name="Telemetry stale hold",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_flag("telemetry_stale_hold"),
+    ),
     PowstonBinarySensorDescription(
         key="price_stale",
         name="Price stale",

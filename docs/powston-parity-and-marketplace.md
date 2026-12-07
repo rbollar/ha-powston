@@ -247,3 +247,14 @@ gh workflow list --all
 gh workflow enable validate.yml && gh workflow run validate.yml
 gh release list
 ```
+
+## Telemetry stale hold sensor (2026-12-08, on main, not yet released)
+
+`binary_sensor.<inverter>_telemetry_stale_hold` from the `telemetry_stale_hold` field of `inverter_params`, which
+the integration already polls. It is the flag Powston acts on: while true the platform holds `auto` ahead of the
+user's decision script, with the reason "Stale telemetry: logger fallback aggregate incomplete … holding auto
+[powston:stale-telemetry]". The existing `telemetry_stale` is a different flag; on site 65 it stayed false through
+all 7 holds of 2026-11-08..12-08, while `telemetry_stale_hold` and the reason text agreed 7 of 7. Rick's HA uses
+the new sensor to power-cycle the dongle after a 20-minute hold (ha-config `docs/powston-stale-telemetry-2026-09.md`).
+Requested by Rick (2026-12-08): "Yes" to exposing the real hold flag rather than matching reason text.
+Tests: 6 passed locally (Python 3.14, pytest-homeassistant-custom-component); ruff clean.

@@ -46,6 +46,7 @@ PARAMS = {
     "subscription_status": "active",
     "APP_VERSION": "a9b10ff7",
     "telemetry_stale": False,
+    "telemetry_stale_hold": True,
     "price_stale": False,
     "powston_managed": True,
     "is_daytime": False,

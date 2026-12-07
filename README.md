@@ -21,7 +21,8 @@ Per inverter:
 - Action, reason, last action, decision reason, status line, suggested action
 - Buy and sell price, spot price (with the 24-hour forecast as attributes), tariffs
 - Daily and lifetime energy counters where your inverter reports them (Energy dashboard ready)
-- Telemetry stale, price stale, schedule stale, Powston managed, daytime, peak period
+- Telemetry stale, telemetry stale hold (Powston is holding `auto` ahead of your script), price stale, schedule
+  stale, Powston managed, daytime, peak period
 - **Manual action** select (auto / charge / discharge / import / export / stopped)
 - One **switch per decision script** to enable or pause it
 

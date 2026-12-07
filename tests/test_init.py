@@ -91,6 +91,9 @@ async def test_setup_creates_entities(hass: HomeAssistant, mock_api: AsyncMock) 
     assert soc.state == "80.3"
     assert hass.states.get("sensor.powston_logger1000_73009_decision_reason").state.startswith("✅")
     assert hass.states.get("binary_sensor.powston_logger1000_73009_telemetry_stale").state == "off"
+    assert (
+        hass.states.get("binary_sensor.powston_logger1000_73009_telemetry_stale_hold").state == "on"
+    )
     assert hass.states.get("sensor.powston_bollar_site_buy_price").state == "35.09"
     assert hass.states.get("select.powston_logger1000_73009_manual_action").state == "unknown"
     assert hass.states.get("switch.powston_logger1000_73009_script_orchestrator").state == "on"
