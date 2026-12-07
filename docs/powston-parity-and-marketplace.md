@@ -1,7 +1,7 @@
 # Powston feature parity and Home Assistant Marketplace listing
 
 Status (2026-12-07): **Marketplace prep pushed on branch
-`powston-parity-marketplace`; awaiting CI.** Parity work not started.
+`powston-parity-marketplace`; CI green (run 47744484787).** Parity work not started.
 
 Two goals, set by the user on 2026-12-07:
 
@@ -177,11 +177,21 @@ The user asked to "start the Marketplace prep on this branch".
   <https://contributors.home-assistant.io/core/integrations/categories/>,
   <https://contributors.home-assistant.io/marketplace/reference/repository-structure/>
 
+### CI on the branch (2026-12-07)
+
+- Run 47744094727: hassfest and the HACS action **accepted the new manifest keys**,
+  but pytest crashed at startup (`TypeError: required field "lineno" missing from
+  alias`). Installing `homeassistant` unpinned next to
+  `pytest-homeassistant-custom-component` let pip pick HA 2026.12.0 and fall back to
+  test package 0.2.1 with pytest 6.2.2, which can't run on Python 3.14.
+- Fix: install only `pytest-homeassistant-custom-component`, which pins its matching
+  HA. Run 47744484787: all four jobs green, 6 tests passed, on HA 2026.10.4 with
+  pytest 9.0.3 and test package 0.13.375. That's the newest HA the test package
+  covered on 2026-12-07.
+
 ## Open items
 
 - [ ] User decision: which parity gaps to build.
-- [ ] Push the branch and get a green CI run with the new manifest keys and Python
-      3.14. Unknown keys or values fail the HACS action.
 - [ ] Merge, publish GitHub release `0.2.0`, and open the `hacs/default` PR (add
       `rbollar/ha-powston` alphabetically to `integration`, from the personal
       account, linking the release and the passing runs). This is public, so it needs
