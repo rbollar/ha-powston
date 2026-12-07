@@ -32,7 +32,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - run: pip install homeassistant pytest-homeassistant-custom-component aiomqtt==2.5.1
+      # The test package pins its matching Home Assistant; installing homeassistant
+      # separately lets pip fall back to an ancient, incompatible test package.
+      - run: pip install pytest-homeassistant-custom-component aiomqtt==2.5.1
       - run: python -m pytest tests -q
 
   lint:

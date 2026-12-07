@@ -154,7 +154,7 @@ simulator; it is a companion to this integration, not a replacement for it.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install homeassistant pytest-homeassistant-custom-component ruff
+pip install pytest-homeassistant-custom-component ruff
 ruff check . && ruff format --check .
 ```
 
