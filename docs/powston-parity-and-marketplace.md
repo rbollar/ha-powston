@@ -5,6 +5,10 @@ Status (2026-12-07): **Marketplace prep merged to `main` and released as
 `a4c7270`, CI run 47744747796 all green). Catalog PR to `hacs/default` not opened
 yet. Parity work not started.
 
+**Catalog PR opened 2026-12-07: <https://github.com/hacs/default/pull/15839>**
+(user: "Yes"). All 14 catalog checks pass; it's waiting for HACS team review, which
+takes months. Don't request reviews: the template says that gets the PR closed.
+
 Two goals, set by the user on 2026-12-07:
 
 1. "make sure we're current with all of Powston's latest features, including their
@@ -191,15 +195,31 @@ The user asked to "start the Marketplace prep on this branch".
   pytest 9.0.3 and test package 0.13.375. That's the newest HA the test package
   covered on 2026-12-07.
 
+### Catalog checks are stricter than ours (2026-12-07)
+
+The catalog's Hassfest check failed at first, though ours passed on the same commit.
+The catalog clones the repo's **default branch** (`git clone --depth 1`), runs
+`ghcr.io/home-assistant/hassfest:latest`, and **fails new additions on brand-image
+warnings**, which plain hassfest only prints:
+
+```
+[WARNING] [BRAND_IMAGES] brand/logo.png is 512x512, but its shortest side must be between 128 and 256 pixels
+```
+
+`logo.png` was a copy of the 512 px icon. Fixed in `6053ff9`: `logo.png` is now the
+256 px icon and `logo@2x.png` the 512 px one. An empty commit on the PR branch
+re-ran the checks, and they passed. Release `0.2.0` still has the old logo, but the
+catalog validates `main`.
+
 ## Open items
 
 - [ ] User decision: which parity gaps to build.
 - [x] Merge and publish GitHub release `0.2.0`, without a `v` prefix (user: "Yes",
       2026-12-07).
-- [ ] Open the `hacs/default` PR: add `rbollar/ha-powston` alphabetically to
-      `integration`, from the personal account, linking release 0.2.0 and the passing
-      HACS and hassfest runs (run 47744747796). This is public, so it needs the
-      user's go-ahead.
+- [x] Open the `hacs/default` PR: [#15839](https://github.com/hacs/default/pull/15839),
+      from fork `rbollar/default`, branch `add-powston`.
+- [ ] Release `0.2.1` so the published release carries the fixed logo (see below).
+- [ ] Consider making our own CI fail on hassfest brand warnings, as the catalog does.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
 - [ ] Check response-field drift against a live site (read-only).
