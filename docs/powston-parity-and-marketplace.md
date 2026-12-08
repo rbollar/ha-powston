@@ -253,10 +253,24 @@ gh release list
 `binary_sensor.<inverter>_telemetry_stale_hold` from the `telemetry_stale_hold` field of `inverter_params`, which
 the integration already polls. It is the flag Powston acts on: while true the platform holds `auto` ahead of the
 user's decision script, with the reason "Stale telemetry: logger fallback aggregate incomplete … holding auto
-[powston:stale-telemetry]". The existing `telemetry_stale` is a different flag; on site 65 it stayed false through
-all 7 holds of 2026-11-08..12-08, while `telemetry_stale_hold` and the reason text agreed 7 of 7. Rick's HA uses
-the new sensor to power-cycle the dongle after a 20-minute hold (ha-config `docs/powston-stale-telemetry-2026-09.md`).
+[powston:stale-telemetry]". The existing `telemetry_stale` is a different flag; on the maintainer's site it stayed false through
+all 7 holds of 2026-11-08..12-08, while `telemetry_stale_hold` and the reason text agreed 7 of 7. The maintainer's HA uses
+the new sensor to power-cycle the dongle after a 20-minute hold.
 Requested by Rick (2026-12-08): "Yes" to exposing the real hold flag rather than matching reason text.
 Absent means off: Powston drops the key when a hold clears (true -> absent, 2026-09-18), and the generic flag
 reader would have shown `unavailable` outside every hold. Test `test_telemetry_stale_hold_absent_is_off` fails
 on the generic reader and passes on the fix. Tests: 7 passed locally (Python 3.14); ruff clean.
+
+## Privacy scrub (2026-12-08)
+
+This repo is public, so it carries no household details: no bills or invoices, no real
+site, inverter or code ids, no MQTT username. Rick agreed (2026-12-08) to:
+- move the bill-check feasibility doc to his private config repo and drop the commit
+  that added it from `main`'s history (force-pushed);
+- replace the real ids in the tests and docs with made-up ones (site 42, inverter
+  10001, code 3001, username `demo`).
+
+Releases 0.2.0 and 0.2.1 predate the removed commit and were not touched. GitHub can
+still serve a removed commit to anyone holding its direct link until GitHub Support
+purges it; that request is Rick's to make. Write future findings that involve the
+maintainer's own site in the private repo, and keep only generic results here.

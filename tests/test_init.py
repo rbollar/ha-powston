@@ -24,10 +24,10 @@ from .conftest import PARAMS, RUNTIME
 
 ENTRY_DATA = {
     CONF_API_KEY: "abc",
-    CONF_SITE_ID: 65,
-    "site_name": "bollar",
+    CONF_SITE_ID: 42,
+    "site_name": "demo",
     "nem_state": "QLD",
-    CONF_MQTT_USER: "bollar",
+    CONF_MQTT_USER: "demo",
     CONF_MQTT_PASSWORD: "secret",
 }
 
@@ -41,10 +41,10 @@ async def test_config_flow_single_site(hass: HomeAssistant, mock_api: AsyncMock)
         result["flow_id"], {CONF_API_KEY: "Bearer abc"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Powston bollar"
+    assert result["title"] == "Powston demo"
     assert result["data"][CONF_API_KEY] == "abc"
-    assert result["data"][CONF_SITE_ID] == 65
-    assert result["data"][CONF_MQTT_USER] == "bollar"
+    assert result["data"][CONF_SITE_ID] == 42
+    assert result["data"][CONF_MQTT_USER] == "demo"
     assert result["options"][CONF_MQTT_ENABLED] is True
 
 
@@ -62,8 +62,8 @@ async def test_config_flow_invalid_auth(hass: HomeAssistant, mock_api: AsyncMock
 
 async def test_config_flow_multiple_sites(hass: HomeAssistant, mock_api: AsyncMock) -> None:
     mock_api.get_sites.return_value = [
-        {"id": 1, "name": "ian", "mqtt_user": "ian", "mqtt_password": "p"},
-        {"id": 65, "name": "bollar", "mqtt_user": "bollar", "mqtt_password": "s"},
+        {"id": 1, "name": "other", "mqtt_user": "other", "mqtt_password": "p"},
+        {"id": 42, "name": "demo", "mqtt_user": "demo", "mqtt_password": "s"},
     ]
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -72,55 +72,55 @@ async def test_config_flow_multiple_sites(hass: HomeAssistant, mock_api: AsyncMo
         result["flow_id"], {CONF_API_KEY: "abc"}
     )
     assert result["step_id"] == "site"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SITE_ID: "65"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SITE_ID: "42"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_SITE_ID] == 65
+    assert result["data"][CONF_SITE_ID] == 42
 
 
 @pytest.mark.usefixtures("mock_mqtt")
 async def test_setup_creates_entities(hass: HomeAssistant, mock_api: AsyncMock) -> None:
     entry = MockConfigEntry(
-        domain=DOMAIN, data=ENTRY_DATA, options={CONF_MQTT_ENABLED: True}, unique_id="65"
+        domain=DOMAIN, data=ENTRY_DATA, options={CONF_MQTT_ENABLED: True}, unique_id="42"
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    soc = hass.states.get("sensor.powston_logger1000_73009_battery_state_of_charge")
+    soc = hass.states.get("sensor.powston_logger1000_10001_battery_state_of_charge")
     assert soc is not None
     assert soc.state == "80.3"
-    assert hass.states.get("sensor.powston_logger1000_73009_decision_reason").state.startswith("✅")
-    assert hass.states.get("binary_sensor.powston_logger1000_73009_telemetry_stale").state == "off"
+    assert hass.states.get("sensor.powston_logger1000_10001_decision_reason").state.startswith("✅")
+    assert hass.states.get("binary_sensor.powston_logger1000_10001_telemetry_stale").state == "off"
     assert (
-        hass.states.get("binary_sensor.powston_logger1000_73009_telemetry_stale_hold").state == "on"
+        hass.states.get("binary_sensor.powston_logger1000_10001_telemetry_stale_hold").state == "on"
     )
-    assert hass.states.get("sensor.powston_bollar_site_buy_price").state == "35.09"
-    assert hass.states.get("select.powston_logger1000_73009_manual_action").state == "unknown"
-    assert hass.states.get("switch.powston_logger1000_73009_script_orchestrator").state == "on"
-    assert hass.states.get("binary_sensor.powston_bollar_mqtt_connected").state == "off"
+    assert hass.states.get("sensor.powston_demo_site_buy_price").state == "35.09"
+    assert hass.states.get("select.powston_logger1000_10001_manual_action").state == "unknown"
+    assert hass.states.get("switch.powston_logger1000_10001_script_custom").state == "on"
+    assert hass.states.get("binary_sensor.powston_demo_mqtt_connected").state == "off"
 
     # Optional sensors with no value at setup are created disabled.
-    assert hass.states.get("sensor.powston_logger1000_73009_battery_voltage") is None
+    assert hass.states.get("sensor.powston_logger1000_10001_battery_voltage") is None
 
     # MQTT push updates the runtime coordinator immediately.
     runtime = entry.runtime_data.runtime
-    runtime.handle_mqtt_inverter(73009, {**RUNTIME, "battery_soc": 55.0})
+    runtime.handle_mqtt_inverter(10001, {**RUNTIME, "battery_soc": 55.0})
     await hass.async_block_till_done()
     assert (
-        hass.states.get("sensor.powston_logger1000_73009_battery_state_of_charge").state == "55.0"
+        hass.states.get("sensor.powston_logger1000_10001_battery_state_of_charge").state == "55.0"
     )
     assert runtime.mqtt_fresh
 
     runtime.handle_mqtt_status(True)
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.powston_bollar_mqtt_connected").state == "on"
+    assert hass.states.get("binary_sensor.powston_demo_mqtt_connected").state == "on"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.usefixtures("mock_mqtt")
 async def test_select_and_switch_call_api(hass: HomeAssistant, mock_api: AsyncMock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="65")
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="42")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -128,21 +128,21 @@ async def test_select_and_switch_call_api(hass: HomeAssistant, mock_api: AsyncMo
     await hass.services.async_call(
         "select",
         "select_option",
-        {"entity_id": "select.powston_logger1000_73009_manual_action", "option": "export"},
+        {"entity_id": "select.powston_logger1000_10001_manual_action", "option": "export"},
         blocking=True,
     )
     mock_api.set_manual_action.assert_awaited_once()
     args, kwargs = mock_api.set_manual_action.call_args
-    assert args == (73009, "export")
+    assert args == (10001, "export")
     assert kwargs["minutes"] == 60
 
     await hass.services.async_call(
         "switch",
         "turn_off",
-        {"entity_id": "switch.powston_logger1000_73009_script_orchestrator"},
+        {"entity_id": "switch.powston_logger1000_10001_script_custom"},
         blocking=True,
     )
-    mock_api.disable_code.assert_awaited_once_with(2328)
+    mock_api.disable_code.assert_awaited_once_with(3001)
 
     await hass.services.async_call(
         DOMAIN,
@@ -151,14 +151,14 @@ async def test_select_and_switch_call_api(hass: HomeAssistant, mock_api: AsyncMo
         blocking=True,
     )
     args, kwargs = mock_api.set_manual_action.call_args
-    assert args == (73009, "import")
+    assert args == (10001, "import")
     assert kwargs["minutes"] == 30
     assert kwargs["max_soc"] == 90
 
 
 @pytest.mark.usefixtures("mock_mqtt")
 async def test_rest_fallback_when_mqtt_quiet(hass: HomeAssistant, mock_api: AsyncMock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="65")
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="42")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -170,7 +170,7 @@ async def test_rest_fallback_when_mqtt_quiet(hass: HomeAssistant, mock_api: Asyn
     assert mock_api.get_runtime_params.await_count == calls_before + 1
 
     # Fresh MQTT -> refresh skips REST.
-    runtime.handle_mqtt_inverter(73009, RUNTIME)
+    runtime.handle_mqtt_inverter(10001, RUNTIME)
     await runtime.async_refresh()
     assert mock_api.get_runtime_params.await_count == calls_before + 1
 
@@ -182,12 +182,12 @@ async def test_telemetry_stale_hold_absent_is_off(hass: HomeAssistant, mock_api:
         k: v for k, v in PARAMS.items() if k != "telemetry_stale_hold"
     }
     entry = MockConfigEntry(
-        domain=DOMAIN, data=ENTRY_DATA, options={CONF_MQTT_ENABLED: True}, unique_id="65"
+        domain=DOMAIN, data=ENTRY_DATA, options={CONF_MQTT_ENABLED: True}, unique_id="42"
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    state = hass.states.get("binary_sensor.powston_logger1000_73009_telemetry_stale_hold")
+    state = hass.states.get("binary_sensor.powston_logger1000_10001_telemetry_stale_hold")
     assert state is not None
     assert state.state == "off"

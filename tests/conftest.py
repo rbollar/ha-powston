@@ -8,18 +8,18 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 SITE = {
-    "id": 65,
-    "name": "bollar",
+    "id": 42,
+    "name": "demo",
     "display_name": None,
     "state": "QLD",
-    "mqtt_user": "bollar",
+    "mqtt_user": "demo",
     "mqtt_password": "secret",
     "ha_publish": True,
 }
-USER = {"id": 31, "name": "Rick", "mqtt_user": "restricted_user", "mqtt_password": "x"}
+USER = {"id": 31, "name": "Demo", "mqtt_user": "restricted_user", "mqtt_password": "x"}
 INVERTER = {
-    "id": 73009,
-    "site_id": 65,
+    "id": 10001,
+    "site_id": 42,
     "product_name": "Logger1000",
     "manufacturer": "SUNGROW",
     "serial_number": "A2480803493",
@@ -37,7 +37,7 @@ RUNTIME = {
     "telemetry_stale": False,
 }
 PARAMS = {
-    "inverter_id": 73009,
+    "inverter_id": 10001,
     "action": "export",
     "reason": "✅ default→auto | ✅ P91: sell@8.3c",
     "info": "OK | export @ 8.8c | SOC 84%",
@@ -65,7 +65,7 @@ PRICE = {
 }
 STATS = {"yesterday": {"total_energy_imported": 32.2, "row_num": 70, "total_ranked": 312}}
 CODES = [
-    {"id": 2328, "name": "Orchestrator", "enabled": True},
+    {"id": 3001, "name": "Custom", "enabled": True},
     {"id": 2331, "name": "Force export", "enabled": False},
 ]
 
@@ -108,5 +108,5 @@ def mock_mqtt() -> Generator[AsyncMock]:
         instance.async_start = AsyncMock()
         instance.async_stop = AsyncMock()
         instance.async_publish = AsyncMock()
-        instance.topics = ["bollar/powston/+/state"]
+        instance.topics = ["demo/powston/+/state"]
         yield instance
