@@ -78,14 +78,14 @@ def test_unchanged_and_unknown_keys() -> None:
 
 def test_script_warning() -> None:
     assert script_warnings(["PowstonAutoTuned"]) == []
-    assert "Orchestrator" in script_warnings(["Orchestrator", None])[0]
+    assert "Custom" in script_warnings(["Custom", None])[0]
 
 
 # ---- through Home Assistant -------------------------------------------------------
 
 
 async def _setup(hass: HomeAssistant) -> MockConfigEntry:
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="65")
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="42")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -125,7 +125,7 @@ async def test_update_tuning_applies_only_changed_keys(
         return_response=True,
     )
     mock_api.post_training_parameters.assert_awaited_once_with(
-        65, {"min_soc": 10, "reason": "test"}
+        42, {"min_soc": 10, "reason": "test"}
     )
     assert response["sites"][0]["applied"] is True
     assert response["sites"][0]["unchanged"] == ["ALWAYS_IMPORT_SOC"]
@@ -165,7 +165,7 @@ async def test_update_tuning_refusals_and_range(hass: HomeAssistant, mock_api: A
 async def test_update_tuning_warns_about_custom_script(
     hass: HomeAssistant, mock_api: AsyncMock, mock_mqtt: AsyncMock
 ) -> None:
-    mock_api.get_inverter_params.return_value = {**PARAMS, "user_code_name": "Orchestrator"}
+    mock_api.get_inverter_params.return_value = {**PARAMS, "user_code_name": "Custom"}
     await _setup(hass)
     response = await hass.services.async_call(
         DOMAIN,
@@ -174,7 +174,7 @@ async def test_update_tuning_warns_about_custom_script(
         blocking=True,
         return_response=True,
     )
-    assert "Orchestrator" in response["sites"][0]["warnings"][0]
+    assert "Custom" in response["sites"][0]["warnings"][0]
 
 
 @pytest.mark.usefixtures("mock_mqtt")
@@ -210,17 +210,17 @@ async def test_schedule_tuning_change_is_checked(hass: HomeAssistant, mock_api: 
 @pytest.mark.usefixtures("mock_mqtt")
 async def test_cancel_and_sensors(hass: HomeAssistant, mock_api: AsyncMock) -> None:
     await _setup(hass)
-    scheduled = hass.states.get("sensor.powston_bollar_scheduled_changes")
+    scheduled = hass.states.get("sensor.powston_demo_scheduled_changes")
     assert scheduled.state == "1"
     assert scheduled.attributes["changes"][0]["id"] == 501
-    assert hass.states.get("sensor.powston_bollar_tuning_minimum_soc").state == "5"
+    assert hass.states.get("sensor.powston_demo_tuning_minimum_soc").state == "5"
     # No current value at setup: created disabled.
-    assert hass.states.get("sensor.powston_bollar_tuning_maximum_soc") is None
+    assert hass.states.get("sensor.powston_demo_tuning_maximum_soc") is None
 
     await hass.services.async_call(
         DOMAIN, "cancel_scheduled_change", {"change_id": 501}, blocking=True
     )
-    mock_api.delete_scheduled_change.assert_awaited_once_with(65, 501)
+    mock_api.delete_scheduled_change.assert_awaited_once_with(42, 501)
 
 
 @pytest.mark.usefixtures("mock_mqtt")
@@ -245,9 +245,9 @@ async def test_api_sends_export_limit_only_when_set() -> None:
 async def test_api_scheduled_changes_shapes() -> None:
     api = PowstonApi(AsyncMock(), "key")
     api._request = AsyncMock(return_value={"scheduled_changes": [{"id": 1}, "junk"]})
-    assert await api.get_scheduled_changes(65) == [{"id": 1}]
+    assert await api.get_scheduled_changes(42) == [{"id": 1}]
     api._request = AsyncMock(return_value=[{"id": 2}])
-    assert await api.get_scheduled_changes(65) == [{"id": 2}]
+    assert await api.get_scheduled_changes(42) == [{"id": 2}]
 
 
 @pytest.mark.usefixtures("mock_mqtt")
@@ -259,8 +259,8 @@ async def test_tuning_refusal_does_not_force_reauth(
     mock_api.get_scheduled_changes.side_effect = PowstonAuthError("Forbidden (403)")
     entry = await _setup(hass)
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("sensor.powston_logger1000_73009_battery_state_of_charge") is not None
-    assert hass.states.get("sensor.powston_bollar_scheduled_changes").state == "0"
+    assert hass.states.get("sensor.powston_logger1000_10001_battery_state_of_charge") is not None
+    assert hass.states.get("sensor.powston_demo_scheduled_changes").state == "0"
 
 
 @pytest.mark.usefixtures("mock_mqtt")

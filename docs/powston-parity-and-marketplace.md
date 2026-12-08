@@ -254,7 +254,7 @@ What was built:
 - Tests: `tests/test_tuning.py`, 18 tests. All 24 pass locally on HA 2026.10.4 /
   Python 3.14, **on mocks only**. No REST call to these endpoints has been made.
 
-Evidence, read-only via MCP, site 65 (2026-12-08):
+Evidence, read-only via MCP, the maintainer's site (2026-12-08):
 - `get_tuning_parameters`: `min_soc` 5, `BATTERY_SOC_NEEDED` 80, `BATTERY_SOC_AC` 0,
   `ALWAYS_IMPORT_SOC` 20, EV values as defaults. `max_soc`, `c_rating` and
   `DEFAULT_EXPORT` have no current value. All are "effective default/site setting
@@ -262,10 +262,10 @@ Evidence, read-only via MCP, site 65 (2026-12-08):
 - `get_tuning_history`: every recorded change is "Powston auto-tuner", the last on
   2026-07-21. The auto-tuner moves values freely (`ALWAYS_IMPORT_SOC` 38 → 61), so
   the 5-point rule is Powston's rule for agents, not a server limit.
-- `get_code_edit_history`: the site runs **"v10.1.0 Orchestrator executor (slim)"**,
+- `get_code_edit_history`: the site runs **a custom decision script**,
   last edited by the user 2026-10-15. The spec says `POST training_parameters`
   "update[s] the PowstonAutoTuned user code for the site's primary inverter", so on
-  this site **tuning writes may have no effect** unless the Orchestrator reads them.
+  this site **tuning writes may have no effect** unless that script reads them.
   The service response warns when the running script isn't `PowstonAutoTuned`.
 - `list_scheduled_changes`: none queued.
 
@@ -286,7 +286,8 @@ Live test plan (each step needs the user's OK):
    variable, so it never enters a transcript:
    ```bash
    export POWSTON_KEY=...   # Powston app → profile → API key
-   for p in training_parameters/65 scheduled_changes/65 tuning_user_code/73009 user_codes/73009; do
+   SITE=...; INVERTER=...   # your site and inverter ids
+   for p in training_parameters/$SITE scheduled_changes/$SITE tuning_user_code/$INVERTER user_codes/$INVERTER; do
      echo "== $p"; curl -s -H "Authorization: Bearer $POWSTON_KEY" "https://app.powston.com/api/$p"; echo
    done
    ```
@@ -298,8 +299,8 @@ Live test plan (each step needs the user's OK):
    - The `scheduled_changes` response shape.
 
    They also show whether a `PowstonAutoTuned` code exists, and which code is enabled.
-2. **The MCP read is not the write target on site 65.** The POST writes to
-   `PowstonAutoTuned`, but the site runs the Orchestrator. July's history ended with
+2. **The MCP read is not the write target on the test site.** The POST writes to
+   `PowstonAutoTuned`, but the site runs a custom script. July's history ended with
    `ALWAYS_IMPORT_SOC` 99 and `BATTERY_SOC_NEEDED` 3, while MCP now reports 20 and 80.
    So diffing MCP before and after could pass falsely. Read the target directly
    before and after: `GET tuning_user_code/{inverter_id}` and
