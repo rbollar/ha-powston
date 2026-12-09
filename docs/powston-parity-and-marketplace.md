@@ -395,6 +395,10 @@ It went out as a direct request, since the integration now refuses this site.
 - Before and after: the same enabled-script list (the custom executor only), the same
   sha256 for the disabled `PowstonAutoTuned` copy (still disabled), and a byte-identical
   `training_parameters`. Nothing changed, and no rollback was needed.
+- The orchestrator session confirmed at 09:44–09:45: the same enabled list, an unchanged
+  hash for the live script, and the next interval's decision still came from the live
+  script, carrying on the planned grid charge. With a custom script enabled, Powston
+  refuses tuning writes itself, which backs up the integration's own guard.
 - **Unknown 4 is settled:** the POST doesn't enable a disabled `PowstonAutoTuned` script.
   Powston refuses the write on its own.
 - **Bug found and fixed:** Powston reports a refusal as a 200, so the client treated it
