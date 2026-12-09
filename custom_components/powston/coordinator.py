@@ -28,6 +28,7 @@ from .const import (
     MQTT_STALE_SECONDS,
     RUNTIME_POLL_SECONDS,
 )
+from .tuning import auto_tuned_in_effect
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,6 +52,11 @@ class ParamsData:
     stats: dict[str, Any] = field(default_factory=dict)
     tuning: dict[str, Any] = field(default_factory=dict)
     scheduled: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def tuning_in_effect(self) -> bool:
+        """Whether the tuning values belong to the script that's running."""
+        return auto_tuned_in_effect(code for codes in self.codes.values() for code in codes)
 
 
 def _issue_id(entry: ConfigEntry) -> str:

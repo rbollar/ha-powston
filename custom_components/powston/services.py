@@ -56,8 +56,9 @@ from .tuning import (
     BY_FIELD,
     TUNING_KEYS,
     TuningKey,
+    auto_tuned_in_effect,
+    not_in_effect_message,
     plan_changes,
-    script_warnings,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -210,6 +211,30 @@ async def _fresh_tuning(data: PowstonData) -> dict[str, Any]:
         ) from err
 
 
+async def _fresh_codes(data: PowstonData) -> list[dict[str, Any]]:
+    """Read the inverters' scripts now, to know whether tuning would take effect."""
+    codes: list[dict[str, Any]] = []
+    try:
+        for inverter_id in data.inverters:
+            codes.extend(await data.api.get_user_codes(inverter_id))
+    except PowstonError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="tuning_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
+    return codes
+
+
+def _raise_if_not_in_effect(codes: list[dict[str, Any]]) -> None:
+    if not auto_tuned_in_effect(codes):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="tuning_not_in_effect",
+            translation_placeholders={"reason": not_in_effect_message(codes)},
+        )
+
+
 def _raise_if_refused(errors: list[str]) -> None:
     if errors:
         raise ServiceValidationError(
@@ -264,6 +289,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 # Powston's own validation.
                 known = {k: v for k, v in params.items() if k in BY_API_KEY}
                 if known:
+                    _raise_if_not_in_effect(await _fresh_codes(data))
                     current = await _fresh_tuning(data)
                     plan = plan_changes(
                         current, known, acknowledge_low_export=body[ATTR_ACKNOWLEDGE]
@@ -304,7 +330,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
         # Check every targeted site before writing to any of them.
         planned = []
         for data in _site_targets(hass, call):
-            inverters = data.params.data.inverters if data.params.data else {}
             if "GRID_MEASURE" in requested and not any(
                 "DEYE" in str(inv.get("manufacturer", "")).upper()
                 for inv in data.inverters.values()
@@ -312,16 +337,23 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN, translation_key="tuning_grid_measure_deye"
                 )
+            codes = await _fresh_codes(data)
+            in_effect = auto_tuned_in_effect(codes)
+            if not preview:
+                _raise_if_not_in_effect(codes)
             current = await _fresh_tuning(data)
             plan = plan_changes(
                 current, requested, acknowledge_low_export=call.data[ATTR_ACKNOWLEDGE]
             )
-            _raise_if_refused(plan.errors)
-            warnings = script_warnings([p.get("user_code_name") for p in inverters.values()])
-            planned.append((data, plan, warnings))
+            warnings = [] if in_effect else [not_in_effect_message(codes)]
+            if in_effect:
+                # Off PowstonAutoTuned the "current" values are defaults, so step
+                # refusals there would be noise; the warning says why nothing applies.
+                _raise_if_refused(plan.errors)
+            planned.append((data, plan, in_effect, warnings))
 
         results: list[dict[str, Any]] = []
-        for data, plan, warnings in planned:
+        for data, plan, in_effect, warnings in planned:
             applied = False
             if plan.changes and not preview:
                 body = plan.body
@@ -340,8 +372,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 {
                     "site_id": data.site_id,
                     "applied": applied,
+                    "in_effect": in_effect,
                     "changes": plan.changes,
                     "unchanged": plan.unchanged,
+                    "refusals": [] if in_effect else plan.errors,
                     "warnings": warnings,
                 }
             )

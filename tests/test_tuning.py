@@ -10,13 +10,30 @@ import voluptuous as vol
 
 from custom_components.powston.api import PowstonApi, PowstonAuthError
 from custom_components.powston.const import DOMAIN
-from custom_components.powston.tuning import plan_changes, script_warnings
+from custom_components.powston.tuning import (
+    auto_tuned_in_effect,
+    not_in_effect_message,
+    plan_changes,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
-from .conftest import PARAMS, TUNING
+from .conftest import CODES, TUNING
 from .test_init import ENTRY_DATA
+
+# Powston's own name for the copy it tunes, enabled, with the user's script off.
+AUTO_TUNED_CODES = [
+    {"id": 3002, "name": "PowstonAutoTuned: Custom", "enabled": True},
+    {"id": 3001, "name": "Custom", "enabled": False},
+]
+
+
+@pytest.fixture(autouse=True)
+def _auto_tuned(mock_api: AsyncMock) -> None:
+    """Most tests run on a site where tuning takes effect."""
+    mock_api.get_user_codes.return_value = AUTO_TUNED_CODES
+
 
 # ---- the rules on their own ------------------------------------------------------
 
@@ -76,9 +93,14 @@ def test_unchanged_and_unknown_keys() -> None:
     assert "regex_pattern" in plan.errors[0]
 
 
-def test_script_warning() -> None:
-    assert script_warnings(["PowstonAutoTuned"]) == []
-    assert "Custom" in script_warnings(["Custom", None])[0]
+def test_auto_tuned_in_effect() -> None:
+    assert auto_tuned_in_effect(AUTO_TUNED_CODES)
+    assert not auto_tuned_in_effect(CODES)
+    # Present but disabled, as on a site running its own script.
+    assert not auto_tuned_in_effect(
+        [{"name": "PowstonAutoTuned: Custom", "enabled": False}, *CODES]
+    )
+    assert "enabled: Custom" in not_in_effect_message(CODES)
 
 
 # ---- through Home Assistant -------------------------------------------------------
@@ -109,6 +131,7 @@ async def test_update_tuning_preview_writes_nothing(
     assert response["preview"] is True
     assert site["applied"] is False
     assert site["changes"] == [{"parameter": "min_soc", "from": 5, "to": 8}]
+    assert site["in_effect"] is True
     assert site["warnings"] == []
 
 
@@ -162,19 +185,51 @@ async def test_update_tuning_refusals_and_range(hass: HomeAssistant, mock_api: A
     mock_api.post_training_parameters.assert_not_awaited()
 
 
-async def test_update_tuning_warns_about_custom_script(
-    hass: HomeAssistant, mock_api: AsyncMock, mock_mqtt: AsyncMock
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_update_tuning_refused_off_auto_tuned(
+    hass: HomeAssistant, mock_api: AsyncMock
 ) -> None:
-    mock_api.get_inverter_params.return_value = {**PARAMS, "user_code_name": "Custom"}
+    """On a site running its own script, writes are refused and preview explains why."""
+    mock_api.get_user_codes.return_value = CODES
     await _setup(hass)
+    with pytest.raises(ServiceValidationError, match="isn't the enabled script"):
+        await hass.services.async_call(
+            DOMAIN, "update_tuning", {"min_soc": 6}, blocking=True, return_response=True
+        )
+    mock_api.post_training_parameters.assert_not_awaited()
+
+    # Preview still answers. Step limits against defaults are reported, not raised.
     response = await hass.services.async_call(
         DOMAIN,
         "update_tuning",
-        {"min_soc": 6, "preview": True},
+        {"min_soc": 30, "preview": True},
         blocking=True,
         return_response=True,
     )
-    assert "Custom" in response["sites"][0]["warnings"][0]
+    site = response["sites"][0]
+    assert site["in_effect"] is False
+    assert site["applied"] is False
+    assert "Custom" in site["warnings"][0]
+    assert "more than 5 points" in site["refusals"][0]
+
+    with pytest.raises(ServiceValidationError, match="isn't the enabled script"):
+        await hass.services.async_call(
+            DOMAIN,
+            "schedule_change",
+            {"kind": "tuning", "effective_at": "2026-12-10T09:00:00", "params": {"min_soc": 6}},
+            blocking=True,
+        )
+    mock_api.post_scheduled_change.assert_not_awaited()
+
+
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_tuning_sensors_off_auto_tuned(hass: HomeAssistant, mock_api: AsyncMock) -> None:
+    """Defaults from a script that isn't running aren't shown as tuning values."""
+    mock_api.get_user_codes.return_value = CODES
+    await _setup(hass)
+    # No value at setup: created disabled, so no state.
+    assert hass.states.get("sensor.powston_demo_tuning_minimum_soc") is None
+    assert hass.states.get("sensor.powston_demo_scheduled_changes").state == "1"
 
 
 @pytest.mark.usefixtures("mock_mqtt")

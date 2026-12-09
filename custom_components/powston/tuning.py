@@ -20,6 +20,7 @@ P2P windows, the overnight-load model (``OVERNIGHT_LOAD_*``) and ``regex_pattern
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -171,13 +172,30 @@ def plan_changes(
     return plan
 
 
-def script_warnings(script_names: list[str | None]) -> list[str]:
-    """Warn when a running script is not the one tuning parameters update."""
-    others = sorted({n for n in script_names if n and n != AUTO_TUNED_SCRIPT})
-    if not others:
-        return []
-    return [
-        f"Powston applies tuning parameters to the {AUTO_TUNED_SCRIPT} script, but this "
-        f"site runs {', '.join(others)}. A change may have no effect unless that script "
-        "reads these values."
-    ]
+def _is_auto_tuned(code: dict[str, Any]) -> bool:
+    # Powston names the copy it creates "PowstonAutoTuned: <original name>".
+    return str(code.get("name") or "").strip().startswith(AUTO_TUNED_SCRIPT)
+
+
+def auto_tuned_in_effect(codes: Iterable[dict[str, Any]]) -> bool:
+    """Whether an enabled PowstonAutoTuned script will act on tuning parameters.
+
+    Powston reads and writes tuning parameters in the PowstonAutoTuned script. When
+    another script is the enabled one, a GET returns that script's defaults and a
+    POST edits a disabled script, so neither means anything.
+    """
+    return any(code.get("enabled") and _is_auto_tuned(code) for code in codes)
+
+
+def enabled_script_names(codes: Iterable[dict[str, Any]]) -> list[str]:
+    """Names of the enabled scripts, for messages."""
+    return sorted({str(c.get("name") or "unnamed").strip() for c in codes if c.get("enabled")})
+
+
+def not_in_effect_message(codes: Iterable[dict[str, Any]]) -> str:
+    running = ", ".join(enabled_script_names(codes)) or "none"
+    return (
+        f"Powston applies tuning parameters to the {AUTO_TUNED_SCRIPT} script, but it "
+        f"isn't the enabled script on this site (enabled: {running}). A change would "
+        "have no effect, and the current values shown are Powston's defaults."
+    )

@@ -619,7 +619,8 @@ def _source_dict(
     if description.source == "stats":
         return params.stats
     if description.source == "tuning":
-        return params.tuning
+        # Off the PowstonAutoTuned script, Powston returns defaults nothing uses.
+        return params.tuning if params.tuning_in_effect else None
     if description.source == "scheduled":
         return {"changes": params.scheduled}
     return None

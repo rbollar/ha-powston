@@ -93,6 +93,9 @@
     },
     "tuning_grid_measure_deye": {
       "message": "Grid measure only applies to Deye inverters, and this site has none."
+    },
+    "tuning_not_in_effect": {
+      "message": "{reason} Nothing was sent. Run with preview to see the plan."
     }
   },
   "services": {
@@ -212,7 +215,7 @@
     },
     "update_tuning": {
       "name": "Update tuning",
-      "description": "Change the site's Powston tuning parameters. Checks each change against Powston's safety limits first. Set preview to see the changes without applying them.",
+      "description": "Change the site's Powston tuning parameters. Powston applies them only through its PowstonAutoTuned script, so changes are refused on sites running another script. Checks each change against Powston's safety limits first. Set preview to see the changes without applying them.",
       "fields": {
         "min_soc": {
           "name": "Minimum SoC",

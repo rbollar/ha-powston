@@ -266,7 +266,7 @@ Evidence, read-only via MCP, the maintainer's site (2026-12-08):
   last edited by the user 2026-10-15. The spec says `POST training_parameters`
   "update[s] the PowstonAutoTuned user code for the site's primary inverter", so on
   this site **tuning writes may have no effect** unless that script reads them.
-  The service response warns when the running script isn't `PowstonAutoTuned`.
+  The integration now refuses tuning writes there (see the read-only REST results below).
 - `list_scheduled_changes`: none queued.
 
 Unknowns that block a live write:
@@ -350,6 +350,21 @@ What this means for the branch:
 - Unknown 1 (partial POST resetting omitted keys) can't be tested safely here. It
   would need a site that runs `PowstonAutoTuned`.
 
+Built after the REST results (2026-12-10; Rick: "yes" to applying tuning only when
+`PowstonAutoTuned` is the enabled script):
+- `tuning.auto_tuned_in_effect(codes)`: true when an enabled script's name starts with
+  `PowstonAutoTuned`, because Powston names its copy `PowstonAutoTuned: <original>`.
+- Sensors: `ParamsData.tuning_in_effect`. When it's false the tuning sensors have no
+  source, so they're created disabled and stay unavailable.
+- `update_tuning` reads the inverters' scripts fresh at call time. When they aren't in
+  effect, it refuses with `tuning_not_in_effect` and sends nothing. A preview still
+  answers, with `in_effect: false`, the warning, and step-rule results under
+  `refusals` rather than raised, since they'd be measured against defaults.
+- `schedule_change` with `kind: tuning` and known keys is refused the same way.
+- Cancel and `export_limit` don't depend on the script and are unchanged.
+- Tests: `test_auto_tuned_in_effect`, `test_update_tuning_refused_off_auto_tuned`,
+  `test_tuning_sensors_off_auto_tuned`; 26 pass.
+
 Also seen: the integration calls `device_registry.async_get_or_create` with
 `via_device`, deprecated and "will stop working in Home Assistant 2027.8.0"
 (`switch.py` line 44 path). This predates this work.
@@ -367,9 +382,10 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       point at 0.2.1 and that run.
 - [ ] Consider making our own CI fail on hassfest brand warnings, as the catalog does.
 - [x] Tuning writes: read-only REST GETs (2026-12-10). The results are above.
-- [ ] Tuning writes: decide how sensors and the service behave when `PowstonAutoTuned`
-      isn't the enabled script (hide or flag the sensors, refuse or warn on writes)
-      before merging `tuning-writes`. A live write on the maintainer's site is not planned.
+- [x] Tuning writes off `PowstonAutoTuned` (user: "yes", 2026-12-10): see "Built after
+      the REST results" above.
+- [ ] Tuning writes: a live write needs a site whose enabled script is
+      `PowstonAutoTuned`. None is planned on the maintainer's site.
 - [ ] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.

@@ -147,9 +147,12 @@ data:
 response_variable: tuning
 ```
 
-Powston applies tuning parameters to its **PowstonAutoTuned** decision script. If
-your site runs a different script, a change may have no effect, and the response
-includes a warning saying so.
+Powston applies tuning parameters only through its **PowstonAutoTuned** decision
+script. If a different script is the enabled one on your inverter (for example your
+own custom code), tuning would have no effect and Powston reports only defaults. On
+those sites the integration refuses tuning changes, including scheduled ones, and
+leaves the tuning sensors unavailable. A preview still answers, with
+`in_effect: false` and a warning that names the enabled script.
 
 Tuning changes are suggestions that guide Powston's next training run, so the
 auto-tuner may adjust them later.
