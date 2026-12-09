@@ -353,6 +353,36 @@ What this means for the branch:
 - Unknown 1 (partial POST resetting omitted keys) can't be tested safely here. It
   would need a site that runs `PowstonAutoTuned`.
 
+### Read-only check on a site that runs `PowstonAutoTuned` (2026-12-10)
+
+The account can see a second site, not the maintainer's, with two inverters. Rick said
+"Yes" to read-only requests there. REST `inverters`, `training_parameters`,
+`user_codes` and `tuning_user_code` were compared with MCP `get_tuning_parameters`.
+Nothing was written.
+
+- Each inverter has its own `PowstonAutoTuned: …` script. Only the first inverter's is
+  enabled. The second inverter runs a custom follower script, and its
+  `PowstonAutoTuned` copy is disabled and holds different values.
+- `GET training_parameters/{site}` matched the enabled inverter's script exactly. For
+  every key the script sets literally, REST, MCP ("explicitly set in the site's decision
+  script") and the script text agree.
+- For keys the script doesn't set, REST returns a schema default (`MIN_EXPORT_MARGIN`
+  0) or leaves the key out (the EV energy keys). MCP gives those as "effective
+  default/site setting" or no value.
+- So **unknown 2 is settled**: REST reports the script's literals. A key the script
+  doesn't set comes back as a schema default, which can differ from the value in effect
+  (the maintainer's site: REST `min_soc` 0, MCP 5). The 5-point check is sound only for
+  keys the script sets.
+- Multi-inverter: `training_parameters` followed the enabled `PowstonAutoTuned` script.
+  `auto_tuned_in_effect` uses "any inverter", which was right here. It would be wrong if
+  a non-primary inverter's copy were the enabled one. Not seen yet.
+- Unknown 1 (partial POST resetting omitted keys) stays open. Writing on someone else's
+  site to test it isn't an option.
+
+Possible follow-up: read `tuning_user_code/{inverter}` and treat a key the script
+doesn't set as having no known current value. That would make the step rule refuse it,
+with "set it in the Powston app first".
+
 Built after the REST results (2026-12-10; Rick: "yes" to applying tuning only when
 `PowstonAutoTuned` is the enabled script):
 - `tuning.auto_tuned_in_effect(codes)`: true when an enabled script's name starts with
@@ -389,10 +419,12 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       the REST results" above.
 - [ ] Tuning writes: a live write needs a site whose enabled script is
       `PowstonAutoTuned`. None is planned on the maintainer's site.
-- [ ] Before merging or releasing `update_tuning`, check unknowns 1 and 2 on a site
-      whose enabled script is `PowstonAutoTuned`. Start read-only: compare REST
-      `training_parameters` with MCP `get_tuning_parameters`. The write path has never
-      run against a live site.
+- [x] Unknown 2 checked read-only on a `PowstonAutoTuned` site (2026-12-10): REST
+      reports the script's literals, and unset keys come back as schema defaults.
+- [ ] Decide: treat keys the script doesn't set as unknown (read `tuning_user_code`)
+      before merging.
+- [ ] Unknown 1 (partial POST) is still untested. The write path has never run against
+      a live site. Merging or releasing `update_tuning` waits on Rick.
 - [ ] Multi-inverter sites: `auto_tuned_in_effect` passes if any inverter has the
       script enabled, but Powston's spec says the POST targets the primary inverter's
       script.
