@@ -321,6 +321,35 @@ Live test plan (each step needs the user's OK):
    backup reserve register (13100). Do the first live write only with the orchestrator
    session watching, so a tuning side effect can be told apart from an executor decision.
 
+### Read-only REST results (2026-12-10, the maintainer's site)
+
+All four GETs returned 200 with a Profile API key. (A first attempt failed with
+"Invalid or missing credentials" only because the header had two spaces after `Bearer`.)
+
+- **`GET training_parameters/{site}` returns schema defaults, not effective values:**
+  `min_soc` 0, `max_soc` 100, `c_rating` 5, `BATTERY_SOC_NEEDED` 80, `BATTERY_SOC_AC` 0,
+  `ALWAYS_IMPORT_SOC` 20, `DEFAULT_EXPORT` 20, `MIN_EXPORT_MARGIN` 0, `IMPORT_FACTOR` 20.0.
+  MCP reports `min_soc` 5 for the same site. Unknown 2 is settled: REST reads the
+  `PowstonAutoTuned` script's variables and falls back to defaults for any the script
+  doesn't set (here, none).
+- **`GET tuning_user_code/{inverter}`** returns `{user_code, site_id, training_runs}`.
+  A `PowstonAutoTuned` script exists, copied from an older custom script, and it is
+  **disabled**. It sets none of the tuning variables, and `training_runs` is empty.
+- **`GET user_codes/{inverter}`**: exactly one script is enabled, a newer custom
+  executor. The disabled `PowstonAutoTuned` copy is the POST target.
+- **`GET scheduled_changes/{site}`** returns `{"site_id": …, "scheduled_changes": []}`,
+  a shape the client already accepts (unknown 3 settled).
+
+What this means for the branch:
+- On a site whose enabled script isn't `PowstonAutoTuned`, the tuning sensors show
+  defaults that nothing uses, and the 5-point check compares against those defaults
+  (`min_soc` 0, not the 5 in effect). Both are misleading there.
+- A write on such a site edits a disabled script, so it changes nothing, unless the
+  POST also enables that script. That is still unknown (unknown 4), and if it happened
+  it would replace the live executor. **No live write is planned on this site.**
+- Unknown 1 (partial POST resetting omitted keys) can't be tested safely here. It
+  would need a site that runs `PowstonAutoTuned`.
+
 Also seen: the integration calls `device_registry.async_get_or_create` with
 `via_device`, deprecated and "will stop working in Home Assistant 2027.8.0"
 (`switch.py` line 44 path). This predates this work.
@@ -337,8 +366,10 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       47745887753 was green with no BRAND_IMAGES warnings. The catalog PR's links now
       point at 0.2.1 and that run.
 - [ ] Consider making our own CI fail on hassfest brand warnings, as the catalog does.
-- [ ] Tuning writes: run the live test plan above, with the user's OK, before merging
-      `tuning-writes`.
+- [x] Tuning writes: read-only REST GETs (2026-12-10). The results are above.
+- [ ] Tuning writes: decide how sensors and the service behave when `PowstonAutoTuned`
+      isn't the enabled script (hide or flag the sensors, refuse or warn on writes)
+      before merging `tuning-writes`. A live write on the maintainer's site is not planned.
 - [ ] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
