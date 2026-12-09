@@ -389,5 +389,5 @@ site, inverter or code ids, no MQTT username. Rick agreed (2026-12-08) to:
 
 Releases 0.2.0 and 0.2.1 predate the removed commit and were not touched. GitHub can
 still serve a removed commit to anyone holding its direct link until GitHub Support
-purges it; that request is Rick's to make. Write future findings that involve the
+purges it; Rick sent that request (done, 2026-12-10). Write future findings that involve the
 maintainer's own site in the private repo, and keep only generic results here.
