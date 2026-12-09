@@ -8,7 +8,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
 
-from custom_components.powston.api import PowstonApi, PowstonAuthError
+from custom_components.powston.api import PowstonApi, PowstonAuthError, PowstonRefusedError
 from custom_components.powston.const import DOMAIN
 from custom_components.powston.tuning import (
     auto_tuned_in_effect,
@@ -17,7 +17,7 @@ from custom_components.powston.tuning import (
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .conftest import CODES, TUNING
 from .test_init import ENTRY_DATA
@@ -340,3 +340,34 @@ async def test_update_tuning_rejects_unknown_fields(
             return_response=True,
         )
     mock_api.post_training_parameters.assert_not_awaited()
+
+
+async def test_api_status_false_is_a_refusal() -> None:
+    """Powston's 200 with status false (live, 2026-12-10) must not count as applied."""
+    api = PowstonApi(AsyncMock(), "key")
+    api._request = AsyncMock(
+        return_value={
+            "status": False,
+            "report": "No enabled tunable user code for this site; no variables were written.",
+            "problems": [],
+        }
+    )
+    with pytest.raises(PowstonRefusedError, match="no variables were written"):
+        await api.post_training_parameters(42, {"IMPORT_FACTOR": 20})
+    api._request = AsyncMock(return_value={"status": True, "report": "ok"})
+    assert await api.post_training_parameters(42, {"IMPORT_FACTOR": 20}) == {
+        "status": True,
+        "report": "ok",
+    }
+
+
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_update_tuning_reports_powston_refusal(
+    hass: HomeAssistant, mock_api: AsyncMock
+) -> None:
+    await _setup(hass)
+    mock_api.post_training_parameters.side_effect = PowstonRefusedError("no variables were written")
+    with pytest.raises(HomeAssistantError, match="no variables were written"):
+        await hass.services.async_call(
+            DOMAIN, "update_tuning", {"min_soc": 6}, blocking=True, return_response=True
+        )

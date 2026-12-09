@@ -383,6 +383,38 @@ Possible follow-up: read `tuning_user_code/{inverter}` and treat a key the scrip
 doesn't set as having no known current value. That would make the step rule refuse it,
 with "set it in the Powston app first".
 
+### Live write on the maintainer's site (2026-12-10 09:43)
+
+Rick said "yes" to one no-op write while the orchestrator session watched:
+`POST training_parameters/{site}` with `{"IMPORT_FACTOR": 20, "reason": "HA integration
+test: no-op write to PowstonAutoTuned"}`, where 20 is the value REST already reported.
+It went out as a direct request, since the integration now refuses this site.
+
+- Response: **HTTP 200** with
+  `{"status": false, "report": "No enabled tunable user code for this site; no variables were written.", "problems": []}`.
+- Before and after: the same enabled-script list (the custom executor only), the same
+  sha256 for the disabled `PowstonAutoTuned` copy (still disabled), and a byte-identical
+  `training_parameters`. Nothing changed, and no rollback was needed.
+- **Unknown 4 is settled:** the POST doesn't enable a disabled `PowstonAutoTuned` script.
+  Powston refuses the write on its own.
+- **Bug found and fixed:** Powston reports a refusal as a 200, so the client treated it
+  as success. `post_training_parameters` now raises `PowstonRefusedError` on
+  `"status": false`, and `update_tuning` reports it as `tuning_failed` with Powston's
+  report. Tests: `test_api_status_false_is_a_refusal` and
+  `test_update_tuning_reports_powston_refusal`.
+- Unknown 1 (partial POST resetting omitted keys) needs a site with an enabled
+  `PowstonAutoTuned` script, so it can't be tested here.
+- Open: check whether `POST scheduled_changes` also answers 200 with `"status": false`.
+
+Recipe (run only with the user's OK; the key is in `$POWSTON_KEY`):
+```bash
+curl -s -X POST -H "Authorization: Bearer $POWSTON_KEY" -H "Content-Type: application/json" \
+  --data '{"IMPORT_FACTOR": 20, "reason": "no-op test"}' \
+  "https://app.powston.com/api/training_parameters/$SITE"
+curl -s -H "Authorization: Bearer $POWSTON_KEY" "https://app.powston.com/api/user_codes/$INVERTER"   # enabled flags
+# If the wrong script ends up enabled: POST enable_code/{live_code_id}
+```
+
 Built after the REST results (2026-12-10; Rick: "yes" to applying tuning only when
 `PowstonAutoTuned` is the enabled script):
 - `tuning.auto_tuned_in_effect(codes)`: true when an enabled script's name starts with

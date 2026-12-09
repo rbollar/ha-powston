@@ -39,6 +39,10 @@ class PowstonApiError(PowstonError):
         self.status = status
 
 
+class PowstonRefusedError(PowstonError):
+    """Powston answered 200 but reported that it did nothing (`"status": false`)."""
+
+
 def normalize_api_key(raw: str) -> str:
     """Accept keys pasted with or without a leading 'Bearer '."""
     key = raw.strip()
@@ -226,5 +230,17 @@ class PowstonApi:
         return data if isinstance(data, dict) else {}
 
     async def post_training_parameters(self, site_id: int, body: dict[str, Any]) -> Any:
-        """Write tuning parameters. Send only the keys being changed."""
-        return await self._request("POST", f"training_parameters/{site_id}", json=body, retries=0)
+        """Write tuning parameters. Send only the keys being changed.
+
+        Powston reports a refusal as HTTP 200 with `"status": false` and a `report`
+        (seen 2026-12-10: "No enabled tunable user code for this site; no variables
+        were written."), so a 200 alone doesn't mean anything was written.
+        """
+        data = await self._request("POST", f"training_parameters/{site_id}", json=body, retries=0)
+        if isinstance(data, dict) and data.get("status") is False:
+            problems = data.get("problems") or []
+            detail = "; ".join(str(x) for x in problems) if problems else ""
+            raise PowstonRefusedError(
+                " ".join(x for x in (str(data.get("report") or "Refused by Powston."), detail) if x)
+            )
+        return data
