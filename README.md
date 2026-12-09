@@ -131,8 +131,9 @@ safety rules Powston gives AI agents before it writes:
   so set it in the Powston app first.
 - Lowering the **export price guide** needs `acknowledge_below_advised_guide: true`.
 - Lowering the **EV export limit** follows the 5-point rule; raising it doesn't.
-- Values are checked against Powston's current settings at the moment you call, and
-  only the settings that change are sent.
+- Values are checked against the settings Powston reports at the moment you call, and
+  only the settings that change are sent. For a setting the script doesn't set
+  explicitly, Powston may report its default rather than the value in effect.
 
 Set `preview: true` to see what would change without writing anything:
 
@@ -151,7 +152,8 @@ Powston applies tuning parameters only through its **PowstonAutoTuned** decision
 script. If a different script is the enabled one on your inverter (for example your
 own custom code), tuning would have no effect and Powston reports only defaults. On
 those sites the integration refuses tuning changes, including scheduled ones, and
-leaves the tuning sensors unavailable. A preview still answers, with
+doesn't show tuning sensors: they're created disabled, with no value. If you later
+switch to PowstonAutoTuned, reload the integration and enable them. A preview still answers, with
 `in_effect: false` and a warning that names the enabled script.
 
 Tuning changes are suggestions that guide Powston's next training run, so the

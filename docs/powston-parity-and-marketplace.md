@@ -329,9 +329,12 @@ All four GETs returned 200 with a Profile API key. (A first attempt failed with
 - **`GET training_parameters/{site}` returns schema defaults, not effective values:**
   `min_soc` 0, `max_soc` 100, `c_rating` 5, `BATTERY_SOC_NEEDED` 80, `BATTERY_SOC_AC` 0,
   `ALWAYS_IMPORT_SOC` 20, `DEFAULT_EXPORT` 20, `MIN_EXPORT_MARGIN` 0, `IMPORT_FACTOR` 20.0.
-  MCP reports `min_soc` 5 for the same site. Unknown 2 is settled: REST reads the
-  `PowstonAutoTuned` script's variables and falls back to defaults for any the script
-  doesn't set (here, none).
+  MCP reports `min_soc` 5 for the same site, as an "effective default/site setting (not
+  explicitly in the script)". Inferred from this one site: REST reads the
+  `PowstonAutoTuned` script's variables and falls back to schema defaults for any the
+  script doesn't set (here, none). Unknown 2 is **not settled** for sites that run
+  `PowstonAutoTuned`. If the script there doesn't set `min_soc`, REST may still say 0
+  while 5 is in effect, and the 5-point check would use a false baseline.
 - **`GET tuning_user_code/{inverter}`** returns `{user_code, site_id, training_runs}`.
   A `PowstonAutoTuned` script exists, copied from an older custom script, and it is
   **disabled**. It sets none of the tuning variables, and `training_runs` is empty.
@@ -386,6 +389,13 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       the REST results" above.
 - [ ] Tuning writes: a live write needs a site whose enabled script is
       `PowstonAutoTuned`. None is planned on the maintainer's site.
+- [ ] Before merging or releasing `update_tuning`, check unknowns 1 and 2 on a site
+      whose enabled script is `PowstonAutoTuned`. Start read-only: compare REST
+      `training_parameters` with MCP `get_tuning_parameters`. The write path has never
+      run against a live site.
+- [ ] Multi-inverter sites: `auto_tuned_in_effect` passes if any inverter has the
+      script enabled, but Powston's spec says the POST targets the primary inverter's
+      script.
 - [ ] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
