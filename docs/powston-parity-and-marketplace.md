@@ -313,6 +313,13 @@ Live test plan (each step needs the user's OK):
    reads in 1–3. Don't use `max_soc`, which has no current value. Don't plan "one
    point and back" either: the write turns an effective default into an explicit
    value in the script.
+5. **Watch the first write from the orchestrator side** (asked by the session that owns
+   the maintainer's orchestrator, 2026-12-10). The site's custom executor takes its
+   thresholds from its own MQTT payload and constants, not from `training_parameters`,
+   so tuning writes aren't needed there. The risk is a side effect: if a partial POST
+   resets omitted keys, `min_soc` could change, and on Sungrow that output maps to the
+   backup reserve register (13100). Do the first live write only with the orchestrator
+   session watching, so a tuning side effect can be told apart from an executor decision.
 
 Also seen: the integration calls `device_registry.async_get_or_create` with
 `via_device`, deprecated and "will stop working in Home Assistant 2027.8.0"
