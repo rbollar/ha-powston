@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to Powston",
-        "description": "Paste your Powston API key. Find it in the Powston app under your profile (API key). The site's MQTT credentials are fetched automatically.",
+        "description": "Paste your Powston API key. Find it on the Powston website, app.powston.com, under your profile (API key). The site's MQTT credentials are fetched automatically.",
         "data": {
           "api_key": "API key"
         }
@@ -54,7 +54,7 @@
   "issues": {
     "subscription_inactive": {
       "title": "Powston subscription inactive",
-      "description": "Powston returned HTTP 403 for site {site}: the subscription is not active. Live data and control are unavailable until it is renewed in the Powston app."
+      "description": "Powston returned HTTP 403 for site {site}: the subscription is not active. Live data and control are unavailable until it is renewed on the Powston website, app.powston.com."
     }
   },
   "exceptions": {
@@ -113,7 +113,7 @@
         },
         "notes": {
           "name": "Notes",
-          "description": "Shown in the Powston app next to the action."
+          "description": "Shown on the Powston website, app.powston.com, next to the action."
         },
         "min_soc": {
           "name": "Minimum SoC",
@@ -215,7 +215,7 @@
     },
     "update_tuning": {
       "name": "Update tuning",
-      "description": "Change the site's Powston tuning parameters. Powston applies them only through its PowstonAutoTuned script, so changes are refused on sites running another script. Checks each change against Powston's safety limits first. Set preview to see the changes without applying them.",
+      "description": "Change the site's Powston tuning parameters (untested against a live PowstonAutoTuned site). Powston applies them only through its PowstonAutoTuned script, so changes are refused on sites running another script. Checks each change against Powston's safety limits first. Set preview to see the changes without applying them.",
       "fields": {
         "min_soc": {
           "name": "Minimum SoC",

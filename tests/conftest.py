@@ -110,6 +110,11 @@ def mock_api() -> Generator[AsyncMock]:
     api.disable_code.return_value = {}
     api.get_training_parameters.return_value = dict(TUNING)
     api.post_training_parameters.return_value = {}
+    # The PowstonAutoTuned script sets every key TUNING reports a value for.
+    api.get_tuning_user_code.return_value = {
+        "enabled": True,
+        "user_code": "".join(f"{k} = {v}\n" for k, v in TUNING.items() if v is not None),
+    }
     api.get_scheduled_changes.return_value = list(SCHEDULED)
     api.post_scheduled_change.return_value = {}
     api.delete_scheduled_change.return_value = {}

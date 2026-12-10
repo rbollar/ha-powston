@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+import re
 from typing import Any, Literal
 
 SOC_MAX_STEP = 5
@@ -115,8 +116,9 @@ def check_change(
         return None
     if cur is None:
         return (
-            f"{key.api_key}: Powston doesn't report a current value, so a safe step "
-            "can't be checked. Set it in the Powston app first."
+            f"{key.api_key}: the current value isn't known (the PowstonAutoTuned script "
+            "doesn't set it, so Powston reports only a default), so a safe step can't be "
+            "checked. Set it on the Powston website, app.powston.com, first."
         )
     if key.rule == "soc_lower" and target >= cur:
         return None
@@ -170,6 +172,30 @@ def plan_changes(
             continue
         plan.changes.append({"parameter": api_key, "from": old, "to": new})
     return plan
+
+
+def explicit_keys(script: str) -> set[str]:
+    """Tuning keys the script assigns literally (`KEY = value` at the start of a line).
+
+    Powston's GET reports these literals; for any other key it reports a schema
+    default, which may not be the value in effect (live, 2026-12-10).
+    """
+    return {
+        key
+        for key in BY_API_KEY
+        if re.search(rf"^[ \t]*{re.escape(key)}[ \t]*=(?!=)", script, re.MULTILINE)
+    }
+
+
+def only_explicit(current: dict[str, Any], scripts: Iterable[str]) -> dict[str, Any]:
+    """Current values, with tracked keys no enabled script sets turned into unknowns.
+
+    Keys this integration doesn't track (such as P2P windows) pass through.
+    """
+    explicit: set[str] = set()
+    for script in scripts:
+        explicit |= explicit_keys(script)
+    return {k: (None if k in BY_API_KEY and k not in explicit else v) for k, v in current.items()}
 
 
 def _is_auto_tuned(code: dict[str, Any]) -> bool:

@@ -12,7 +12,9 @@ from custom_components.powston.api import PowstonApi, PowstonAuthError, PowstonR
 from custom_components.powston.const import DOMAIN
 from custom_components.powston.tuning import (
     auto_tuned_in_effect,
+    explicit_keys,
     not_in_effect_message,
+    only_explicit,
     plan_changes,
 )
 from homeassistant.config_entries import ConfigEntryState
@@ -57,7 +59,7 @@ def test_soc_step_limit() -> None:
 def test_soc_unknown_current_is_refused() -> None:
     plan = plan_changes({"max_soc": None}, {"max_soc": 95}, acknowledge_low_export=False)
     assert plan.changes == []
-    assert "doesn't report a current value" in plan.errors[0]
+    assert "app.powston.com" in plan.errors[0]
 
 
 def test_ev_export_limit_only_limited_when_lowered() -> None:
@@ -371,3 +373,28 @@ async def test_update_tuning_reports_powston_refusal(
         await hass.services.async_call(
             DOMAIN, "update_tuning", {"min_soc": 6}, blocking=True, return_response=True
         )
+
+
+def test_only_keys_the_script_sets_count() -> None:
+    script = "min_soc = 10  # floor\n    BATTERY_SOC_NEEDED=9\nif DEFAULT_EXPORT == 3:\n    pass\n"
+    assert explicit_keys(script) == {"min_soc", "BATTERY_SOC_NEEDED"}
+    current = {"min_soc": 10, "BATTERY_SOC_NEEDED": 9, "DEFAULT_EXPORT": 20}
+    assert only_explicit(current, [script]) == {
+        "min_soc": 10,
+        "BATTERY_SOC_NEEDED": 9,
+        "DEFAULT_EXPORT": None,
+    }
+
+
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_update_tuning_refuses_key_the_script_does_not_set(
+    hass: HomeAssistant, mock_api: AsyncMock
+) -> None:
+    """Powston reports a schema default for an unset key; don't step from it."""
+    await _setup(hass)
+    mock_api.get_tuning_user_code.return_value = {"enabled": True, "user_code": "c_rating = 5\n"}
+    with pytest.raises(ServiceValidationError, match=r"app\.powston\.com"):
+        await hass.services.async_call(
+            DOMAIN, "update_tuning", {"min_soc": 6}, blocking=True, return_response=True
+        )
+    mock_api.post_training_parameters.assert_not_awaited()

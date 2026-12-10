@@ -229,6 +229,12 @@ class PowstonApi:
         data = await self._request("GET", f"training_parameters/{site_id}")
         return data if isinstance(data, dict) else {}
 
+    async def get_tuning_user_code(self, inverter_id: int) -> dict[str, Any]:
+        """The inverter's PowstonAutoTuned script: the one tuning reads and writes."""
+        data = await self._request("GET", f"tuning_user_code/{inverter_id}")
+        code = data.get("user_code") if isinstance(data, dict) else None
+        return code if isinstance(code, dict) else {}
+
     async def post_training_parameters(self, site_id: int, body: dict[str, Any]) -> Any:
         """Write tuning parameters. Send only the keys being changed.
 

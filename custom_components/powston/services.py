@@ -58,6 +58,7 @@ from .tuning import (
     TuningKey,
     auto_tuned_in_effect,
     not_in_effect_message,
+    only_explicit,
     plan_changes,
 )
 
@@ -199,10 +200,22 @@ def _site_targets(hass: HomeAssistant, call: ServiceCall) -> list[PowstonData]:
     return list(seen.values())
 
 
-async def _fresh_tuning(data: PowstonData) -> dict[str, Any]:
-    """Read current tuning values now: the step checks must not use a stale cache."""
+async def _fresh_tuning(data: PowstonData, *, in_effect: bool) -> dict[str, Any]:
+    """Read current tuning values now: the step checks must not use a stale cache.
+
+    Where tuning is in effect, a key the PowstonAutoTuned script doesn't set is
+    reported as a schema default, so it becomes unknown and the step rule refuses it.
+    """
     try:
-        return await data.api.get_training_parameters(data.site_id)
+        current = await data.api.get_training_parameters(data.site_id)
+        if not in_effect:
+            return current
+        scripts = []
+        for inverter_id in data.inverters:
+            code = await data.api.get_tuning_user_code(inverter_id)
+            if code.get("enabled"):
+                scripts.append(str(code.get("user_code") or ""))
+        return only_explicit(current, scripts)
     except PowstonError as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
@@ -290,7 +303,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 known = {k: v for k, v in params.items() if k in BY_API_KEY}
                 if known:
                     _raise_if_not_in_effect(await _fresh_codes(data))
-                    current = await _fresh_tuning(data)
+                    current = await _fresh_tuning(data, in_effect=True)
                     plan = plan_changes(
                         current, known, acknowledge_low_export=body[ATTR_ACKNOWLEDGE]
                     )
@@ -341,7 +354,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             in_effect = auto_tuned_in_effect(codes)
             if not preview:
                 _raise_if_not_in_effect(codes)
-            current = await _fresh_tuning(data)
+            current = await _fresh_tuning(data, in_effect=in_effect)
             plan = plan_changes(
                 current, requested, acknowledge_low_export=call.data[ATTR_ACKNOWLEDGE]
             )

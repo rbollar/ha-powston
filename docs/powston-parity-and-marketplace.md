@@ -457,10 +457,16 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       `PowstonAutoTuned`. None is planned on the maintainer's site.
 - [x] Unknown 2 checked read-only on a `PowstonAutoTuned` site (2026-12-10): REST
       reports the script's literals, and unset keys come back as schema defaults.
-- [ ] Decide: treat keys the script doesn't set as unknown (read `tuning_user_code`)
-      before merging.
-- [ ] Unknown 1 (partial POST) is still untested. The write path has never run against
-      a live site. Merging or releasing `update_tuning` waits on Rick.
+- [x] Keys the script doesn't set count as unknown (2026-12-10): `update_tuning` reads
+      `tuning_user_code` for each inverter, and `tuning.only_explicit` turns any tracked key
+      no enabled `PowstonAutoTuned` script assigns into an unknown, so the step rule refuses
+      it and points to app.powston.com. Checked against the second site's real script.
+- [x] Rick (2026-12-10): "We can't test. Note they are untested." Neither available site
+      can test unknown 1: the maintainer's runs a custom script, and the other isn't his
+      to write to. The README and the service description now say tuning writes are
+      untested.
+- [x] Rick (2026-12-10): user-facing text sends people to Powston's website,
+      app.powston.com, not "the Powston app" (he has a separate Powston app of his own).
 - [ ] Multi-inverter sites: `auto_tuned_in_effect` passes if any inverter has the
       script enabled, but Powston's spec says the POST targets the primary inverter's
       script.
