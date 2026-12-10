@@ -466,7 +466,8 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       to write to. The README and the service description now say tuning writes are
       untested.
 - [x] Rick (2026-12-10): user-facing text sends people to Powston's website,
-      app.powston.com, not "the Powston app" (he has a separate Powston app of his own).
+      app.powston.com, not "the Powston app": "This isn't directly related to my Powston
+      App. It need to send the user to Powston's site app.powston.com".
 - [ ] Multi-inverter sites: `auto_tuned_in_effect` passes if any inverter has the
       script enabled, but Powston's spec says the POST targets the primary inverter's
       script.
