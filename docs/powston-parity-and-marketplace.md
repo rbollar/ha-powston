@@ -461,6 +461,10 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       `tuning_user_code` for each inverter, and `tuning.only_explicit` turns any tracked key
       no enabled `PowstonAutoTuned` script assigns into an unknown, so the step rule refuses
       it and points to app.powston.com. Checked against the second site's real script.
+- [x] Merged `tuning-writes` into `main` (fast-forward to be63425, CI green), per Rick
+      (2026-12-10): "merge them. Someone else will have to test." Not released yet.
+- [ ] Unknown 1 needs testing by someone whose site's enabled script is
+      `PowstonAutoTuned`.
 - [x] Rick (2026-12-10): "We can't test. Note they are untested." Neither available site
       can test unknown 1: the maintainer's runs a custom script, and the other isn't his
       to write to. The README and the service description now say tuning writes are
