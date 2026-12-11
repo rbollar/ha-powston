@@ -462,7 +462,11 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       no enabled `PowstonAutoTuned` script assigns into an unknown, so the step rule refuses
       it and points to app.powston.com. Checked against the second site's real script.
 - [x] Merged `tuning-writes` into `main` (fast-forward to be63425, CI green), per Rick
-      (2026-12-10): "merge them. Someone else will have to test." Not released yet.
+      (2026-12-10): "merge them. Someone else will have to test."
+- [x] Released [`0.3.0`](https://github.com/rbollar/ha-powston/releases/tag/0.3.0)
+      (2026-12-11; Rick: "Release it as a new version"). It includes the tuning writes
+      (labeled untested), scheduled-change cancel, `export_limit`, and the telemetry stale
+      hold sensor.
 - [ ] Unknown 1 needs testing by someone whose site's enabled script is
       `PowstonAutoTuned`.
 - [x] Rick (2026-12-10): "We can't test. Note they are untested." Neither available site
