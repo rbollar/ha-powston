@@ -4,16 +4,32 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_API_KEY, CONF_MQTT_PASSWORD
+from .const import (
+    CONF_API_KEY,
+    CONF_MQTT_PASSWORD,
+    CONF_MQTT_PREFIX,
+    CONF_MQTT_USER,
+    CONF_SITE_NAME,
+)
 from .data import PowstonConfigEntry
 
 TO_REDACT = {
     CONF_API_KEY,
     CONF_MQTT_PASSWORD,
+    CONF_MQTT_PREFIX,
+    CONF_MQTT_USER,
+    CONF_SITE_NAME,
     "mqtt_password",
+    "mqtt_username",
+    "username",
+    "email",
+    "name",
+    "display_name",
+    "notes",
+    "address",
     "amber_key",
     "localvolts_key",
     "flowpower_key",
@@ -52,28 +68,28 @@ async def async_get_config_entry_diagnostics(
     return {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
-            "options": dict(entry.options),
+            "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "site": async_redact_data(data.site, TO_REDACT),
         "inverters": async_redact_data(data.inverters, TO_REDACT),
         "mqtt": {
             "enabled": data.mqtt is not None,
             "connected": data.runtime.mqtt_connected,
-            "prefix": data.mqtt_prefix,
+            "prefix": REDACTED if data.mqtt_prefix else None,
             "last_message": data.runtime.mqtt_last.isoformat() if data.runtime.mqtt_last else None,
-            "topics": data.mqtt.topics if data.mqtt else [],
+            "topic_count": len(data.mqtt.topics) if data.mqtt else 0,
         },
         "runtime": {
             "last_update_success": data.runtime.last_update_success,
             "inverters": async_redact_data(data.runtime.data.inverters, TO_REDACT),
-            "site": data.runtime.data.site,
+            "site": async_redact_data(data.runtime.data.site, TO_REDACT),
         },
         "params": {
             "last_update_success": data.params.last_update_success,
             "inverters": async_redact_data(params.inverters, TO_REDACT) if params else None,
-            "manual": params.manual if params else None,
-            "codes": params.codes if params else None,
-            "price": params.price if params else None,
+            "manual": async_redact_data(params.manual, TO_REDACT) if params else None,
+            "codes": async_redact_data(params.codes, TO_REDACT) if params else None,
+            "price": async_redact_data(params.price, TO_REDACT) if params else None,
             "stats": async_redact_data(params.stats, TO_REDACT) if params else None,
         },
     }
