@@ -70,26 +70,6 @@ set_manual_action:
       selector:
         boolean:
 
-publish_mqtt_data:
-  target:
-    entity:
-      integration: powston
-  fields:
-    key:
-      required: true
-      example: solar_estimate
-      selector:
-        text:
-    payload:
-      required: true
-      example: '{"solar_estimate_remaining": 12.3, "solar_surplus_deficit": -3.2}'
-      selector:
-        object:
-    retain:
-      default: true
-      selector:
-        boolean:
-
 schedule_change:
   target:
     entity:

@@ -30,10 +30,6 @@ _INVERTER_RE = re.compile(r"inverter_(\d+)")
 _MAX_BACKOFF = 300
 
 
-class PowstonMqttNotConnected(Exception):
-    """Raised when a publish is attempted while disconnected."""
-
-
 class PowstonMqtt:
     """Background task holding one connection to mqtt.powston.com."""
 
@@ -95,11 +91,6 @@ class PowstonMqtt:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-
-    async def async_publish(self, topic: str, payload: str, *, retain: bool = True) -> None:
-        if self._client is None or not self.connected:
-            raise PowstonMqttNotConnected("Not connected to the Powston MQTT broker")
-        await self._client.publish(topic, payload, retain=retain, qos=0)
 
     async def _run(self) -> None:
         backoff = 5

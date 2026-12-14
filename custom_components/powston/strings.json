@@ -70,12 +70,6 @@
     "no_target": {
       "message": "Target a Powston device (site or inverter)."
     },
-    "mqtt_not_enabled": {
-      "message": "MQTT is disabled for this Powston site, so nothing can be published."
-    },
-    "mqtt_not_connected": {
-      "message": "Not connected to the Powston MQTT broker right now."
-    },
     "tuning_refused": {
       "message": "Tuning change refused: {reasons}"
     },
@@ -146,24 +140,6 @@
         "export_limit": {
           "name": "Export limit",
           "description": "Powston's export limit flag for this manual action."
-        }
-      }
-    },
-    "publish_mqtt_data": {
-      "name": "Publish MQTT data",
-      "description": "Publish a JSON payload to PREFIX/mqtt_data/KEY so your Powston decision script can read it from mqtt_data.",
-      "fields": {
-        "key": {
-          "name": "Key",
-          "description": "Last topic segment, and the key under mqtt_data in your script."
-        },
-        "payload": {
-          "name": "Payload",
-          "description": "Object to publish as JSON."
-        },
-        "retain": {
-          "name": "Retain",
-          "description": "Keep the last value on the broker (recommended)."
         }
       }
     },

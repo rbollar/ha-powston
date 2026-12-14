@@ -3,9 +3,6 @@
     "set_manual_action": {
       "service": "mdi:hand-back-right-outline"
     },
-    "publish_mqtt_data": {
-      "service": "mdi:upload-network-outline"
-    },
     "schedule_change": {
       "service": "mdi:calendar-clock"
     },

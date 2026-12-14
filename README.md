@@ -42,7 +42,6 @@ Services:
 | `powston.update_tuning` | Change tuning parameters (reserve, overnight SoC, export price guide, EV charging and more), with Powston's safety limits. See [Tuning](#tuning) |
 | `powston.schedule_change` | Schedule a hold or tuning change. Tuning changes get the same safety checks |
 | `powston.cancel_scheduled_change` | Cancel a scheduled hold or tuning change. Canceling an active hold ends it now |
-| `powston.publish_mqtt_data` | Publish JSON to `<prefix>/mqtt_data/<key>` so your script can read it from `mqtt_data` |
 
 The site device also has read-only **Tuning** sensors (diagnostic) and a **Scheduled
 changes** sensor that lists what's queued, with each change's ID in its attributes.
@@ -174,20 +173,10 @@ when exporting. Sensors pass those values through unchanged.
 
 ## Feeding data back to Powston
 
-Your decision script can read anything you publish under `<prefix>/mqtt_data/`:
-
-```yaml
-action: powston.publish_mqtt_data
-target:
-  device_id: <your Powston site device>
-data:
-  key: solar_estimate
-  payload:
-    solar_estimate_remaining: "{{ states('sensor.solcast_remaining_today') | float }}"
-    combined_pv_battery_state_of_charge: "{{ states('sensor.battery_soc') | float }}"
-```
-
-In the script: `mqtt_data.get("solar_estimate", {}).get("solar_estimate_remaining")`.
+Earlier versions had a `powston.publish_mqtt_data` action that published Home
+Assistant data to your site's `mqtt_data` topics. Powston is making site MQTT logins
+read-only, so the action was removed in 0.4.0. The integration now only reads from
+MQTT. If Powston adds a supported way to send data in, the action will come back.
 
 ## Connecting an AI agent to Powston
 

@@ -132,6 +132,5 @@ def mock_mqtt() -> Generator[AsyncMock]:
         instance = cls.return_value
         instance.async_start = AsyncMock()
         instance.async_stop = AsyncMock()
-        instance.async_publish = AsyncMock()
         instance.topics = ["demo/powston/+/state"]
         yield instance

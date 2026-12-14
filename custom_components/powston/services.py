@@ -1,8 +1,7 @@
-"""Domain services: manual actions, tuning, scheduled changes, and MQTT data publishing."""
+"""Domain services: manual actions, tuning, and scheduled changes."""
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
@@ -31,26 +30,21 @@ from .const import (
     ATTR_END,
     ATTR_EXPORT_LIMIT,
     ATTR_INVERTER_ID,
-    ATTR_KEY,
     ATTR_KIND,
     ATTR_MINUTES,
     ATTR_MODE,
     ATTR_NOTES,
     ATTR_PARAMS,
-    ATTR_PAYLOAD,
     ATTR_PREVIEW,
     ATTR_REASON,
-    ATTR_RETAIN,
     ATTR_START,
     DOMAIN,
     SERVICE_CANCEL_SCHEDULED_CHANGE,
-    SERVICE_PUBLISH_MQTT_DATA,
     SERVICE_SCHEDULE_CHANGE,
     SERVICE_SET_MANUAL_ACTION,
     SERVICE_UPDATE_TUNING,
 )
 from .data import PowstonConfigEntry, PowstonData
-from .mqtt import PowstonMqttNotConnected
 from .tuning import (
     BY_API_KEY,
     BY_FIELD,
@@ -77,15 +71,6 @@ _MANUAL_SCHEMA = vol.Schema(
         vol.Optional("max_sell_price"): vol.Coerce(float),
         vol.Optional("action_params"): dict,
         vol.Optional(ATTR_EXPORT_LIMIT): cv.boolean,
-    },
-    extra=vol.ALLOW_EXTRA,
-)
-
-_PUBLISH_SCHEMA = vol.Schema(
-    {
-        vol.Required(ATTR_KEY): cv.string,
-        vol.Required(ATTR_PAYLOAD): vol.Any(dict, list, cv.string),
-        vol.Optional(ATTR_RETAIN, default=True): cv.boolean,
     },
     extra=vol.ALLOW_EXTRA,
 )
@@ -275,23 +260,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 ) from err
             await data.params.async_request_refresh()
 
-    async def handle_publish(call: ServiceCall) -> None:
-        key = call.data[ATTR_KEY].strip("/")
-        payload = call.data[ATTR_PAYLOAD]
-        text = payload if isinstance(payload, str) else json.dumps(payload)
-        for data in _site_targets(hass, call):
-            if data.mqtt is None:
-                raise ServiceValidationError(
-                    translation_domain=DOMAIN, translation_key="mqtt_not_enabled"
-                )
-            topic = f"{data.mqtt_prefix}/mqtt_data/{key}"
-            try:
-                await data.mqtt.async_publish(topic, text, retain=call.data[ATTR_RETAIN])
-            except PowstonMqttNotConnected as err:
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN, translation_key="mqtt_not_connected"
-                ) from err
-
     async def handle_schedule(call: ServiceCall) -> None:
         body = {k: v for k, v in call.data.items() if k not in _TARGET_KEYS}
         params = body.get(ATTR_PARAMS)
@@ -408,7 +376,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
             await data.params.async_request_refresh()
 
     hass.services.async_register(DOMAIN, SERVICE_SET_MANUAL_ACTION, handle_manual, _MANUAL_SCHEMA)
-    hass.services.async_register(DOMAIN, SERVICE_PUBLISH_MQTT_DATA, handle_publish, _PUBLISH_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SCHEDULE_CHANGE, handle_schedule, _SCHEDULE_SCHEMA)
     hass.services.async_register(
         DOMAIN,

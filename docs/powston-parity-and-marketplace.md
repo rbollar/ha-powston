@@ -483,6 +483,12 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
 - [ ] Check response-field drift against a live site (read-only).
+- [x] Catalog review (frenck, 2026-12-15, on #15839): diagnostics exposed the MQTT
+      login, prefix and site name, and dumped manual actions, codes and price unredacted.
+      Fixed on branch `review-fixes`; see "Catalog review fixes" below.
+- [ ] Release 0.4.0 and re-request review on #15839.
+- [ ] Propose a supported way for Home Assistant to send data to Powston (scoped MQTT
+      write, or a REST ingest) now that site MQTT logins are going read-only.
 
 ## Recipes
 
@@ -531,3 +537,31 @@ Releases 0.2.0 and 0.2.1 predate the removed commit and were not touched. GitHub
 still serve a removed commit to anyone holding its direct link until GitHub Support
 purges it; Rick sent that request (done, 2026-12-10). Write future findings that involve the
 maintainer's own site in the private repo, and keep only generic results here.
+
+## Catalog review fixes (branch `review-fixes`, 2026-12-15)
+
+frenck requested changes on hacs/default#15839: the diagnostics download exposed
+account identifiers.
+
+- `diagnostics.py`: `TO_REDACT` now covers `mqtt_user`, `mqtt_prefix`, `site_name`,
+  `username`, `email`, `name`, `display_name`, `notes` and `address`. Entry options,
+  runtime site, manual actions, codes and price now go through `async_redact_data`.
+  The mqtt block reports the prefix as redacted and gives a topic count, not the
+  topics.
+- `tests/test_diagnostics.py` sets up an entry with distinctive login, site name,
+  manual action note and script name, and fails if any of them, the MQTT password or
+  the API key appears in the download. It fails against the old `diagnostics.py`.
+
+### MQTT writes removed
+
+Powston (Ian, on Discord, 2026-12-15): "I will change the MQTT users to read only for
+security reasons". Users'
+`powston.publish_mqtt_data` calls would fail. Rick: "And I suppose we will remove mqtt
+writes as we do this."
+
+Removed: the `publish_mqtt_data` service (handler, schema, `services.yaml`, strings,
+icon), `PowstonMqtt.async_publish`, `PowstonMqttNotConnected`, the `mqtt_not_enabled`
+and `mqtt_not_connected` exceptions, and the README example. MQTT is now read-only in
+the integration. Every remaining write goes through the REST API with the profile API
+key. No automation in the maintainer's Home Assistant config called the action.
+Version bumped to 0.4.0 because removing an action is a breaking change.
