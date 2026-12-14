@@ -485,8 +485,13 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
 - [ ] Check response-field drift against a live site (read-only).
 - [x] Catalog review (frenck, 2026-12-15, on #15839): diagnostics exposed the MQTT
       login, prefix and site name, and dumped manual actions, codes and price unredacted.
-      Fixed on branch `review-fixes`; see "Catalog review fixes" below.
-- [ ] Release 0.4.0 and re-request review on #15839.
+      Fixed in 0.4.0; see "Catalog review fixes" below.
+- [x] Released [`0.4.0`](https://github.com/rbollar/ha-powston/releases/tag/0.4.0)
+      (2026-12-15; Rick: "yes"). CI run 49377409676 on main was green. The #15839 body
+      now links 0.4.0 and that run, and a comment there tells frenck what changed. The
+      API refused a formal review re-request (404, no rights on hacs/default); the
+      comment's mention notifies him instead.
+- [ ] Wait for frenck's re-review on #15839.
 - [ ] Propose a supported way for Home Assistant to send data to Powston (scoped MQTT
       write, or a REST ingest) now that site MQTT logins are going read-only.
 
