@@ -570,3 +570,23 @@ and `mqtt_not_connected` exceptions, and the README example. MQTT is now read-on
 the integration. Every remaining write goes through the REST API with the profile API
 key. No automation in the maintainer's Home Assistant config called the action.
 Version bumped to 0.4.0 because removing an action is a breaking change.
+
+## README check after 0.4.0 (2026-12-15)
+
+Rick asked to verify the README, especially "Coexisting with Powston's MQTT discovery".
+Two statements there were wrong:
+
+- "turn the discovery entities off in Powston": the integration's **Cheapest 1 to 5
+  hour price** sensors read `<prefix>/homeassistant/sensor/+/state` (`mqtt.py`
+  `topics`, handled by `handle_mqtt_site_value`), which are Powston's discovery state
+  topics. REST has no source for them, so turning discovery off would leave them empty.
+- "clear the retained discovery topics": that needs MQTT write, which site logins are
+  losing.
+
+The section now says to remove Home Assistant's own MQTT connection to Powston's broker
+instead, and to leave discovery publishing on. The options table now says REST-only
+mode leaves the AEMO spot price and cheapest-hour sensors empty, since only MQTT
+carries them (`aemo/<STATE>/price` and the discovery topics).
+
+Not checked live: whether Powston still offers a switch to turn discovery publishing
+off (the site record has an `ha_publish` field).

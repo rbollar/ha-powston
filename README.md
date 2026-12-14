@@ -105,7 +105,7 @@ Home Assistant stores it in its own configuration.
 
 | Option | Default | Notes |
 |---|---|---|
-| Use Powston MQTT | on | Turn off to run REST-only |
+| Use Powston MQTT | on | Turn off to run REST-only. Live data then refreshes every minute or so from REST, and the AEMO spot price and cheapest-hour price sensors stay empty, because only MQTT carries them |
 | MQTT host / port / TLS | `mqtt.powston.com` / `8883` / on | Port 1883 without TLS also works |
 | MQTT topic prefix | your MQTT username | Change only if Powston told you to |
 | REST refresh interval | 300 s | Decision context, prices, scripts |
@@ -116,8 +116,14 @@ Home Assistant stores it in its own configuration.
 Powston can also publish Home Assistant MQTT-discovery entities under
 `<username>/homeassistant/...` if you point the core MQTT integration at Powston's
 broker (or bridge it). This integration uses different unique IDs, so both can run
-side by side while you migrate dashboards. Once you are happy, you can turn the
-discovery entities off in Powston or clear the retained discovery topics.
+side by side while you migrate dashboards. Once you are happy, remove Home
+Assistant's MQTT connection to Powston's broker (or the bridge), and the discovery
+entities go with it.
+
+Leave Powston's discovery publishing on. This integration reads the **Cheapest 1 to 5
+hour price** sensors from those same discovery topics, and Powston's REST API doesn't
+provide them. Powston is making site MQTT logins read-only, so you won't be able to
+clear the retained discovery topics yourself, and you don't need to.
 
 ## Tuning
 
