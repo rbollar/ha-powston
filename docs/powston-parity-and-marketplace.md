@@ -491,6 +491,10 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       now links 0.4.0 and that run, and a comment there tells frenck what changed. The
       API refused a formal review re-request (404, no rights on hacs/default); the
       comment's mention notifies him instead.
+- [x] hacs-bot turns the catalog PR back into a draft after a "changes requested"
+      review. In hacs/default, marking it **Ready for review** is how the author asks for
+      another review. Done 2026-12-15 (`gh pr ready 15839 --repo hacs/default`; Rick: "go
+      ahead").
 - [ ] Wait for frenck's re-review on #15839.
 - [ ] Propose a supported way for Home Assistant to send data to Powston (scoped MQTT
       write, or a REST ingest) now that site MQTT logins are going read-only.
