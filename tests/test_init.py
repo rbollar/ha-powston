@@ -19,6 +19,7 @@ from custom_components.powston.const import (
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 
 from .conftest import PARAMS, RUNTIME
 
@@ -191,3 +192,26 @@ async def test_telemetry_stale_hold_absent_is_off(hass: HomeAssistant, mock_api:
     state = hass.states.get("binary_sensor.powston_logger1000_10001_telemetry_stale_hold")
     assert state is not None
     assert state.state == "off"
+
+
+@pytest.mark.usefixtures("mock_mqtt")
+async def test_inverter_device_is_linked_to_site_device(
+    hass: HomeAssistant, mock_api: AsyncMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="42")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    dev_reg = dr.async_get(hass)
+    site = dev_reg.async_get_device_by_identifier((DOMAIN, "site_42"), entry.entry_id)
+    inverter = dev_reg.async_get_device_by_identifier((DOMAIN, "inverter_10001"), entry.entry_id)
+    assert site is not None
+    assert inverter is not None
+    assert entry.runtime_data.site_device_id == site.id
+    assert inverter.via_device_id == site.id
+    # Neither the deprecated via_device nor DeviceInfo unpacking is reported.
+    assert "via_device" not in caplog.text
+    assert "as_dict()" not in caplog.text
+
+    assert await hass.config_entries.async_unload(entry.entry_id)

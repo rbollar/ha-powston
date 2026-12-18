@@ -50,7 +50,7 @@ from .coordinator import (
     raise_subscription_issue,
 )
 from .data import PowstonConfigEntry, PowstonData
-from .entity import site_device_info
+from .entity import site_device_fields
 from .mqtt import PowstonMqtt
 from .services import async_setup_services
 
@@ -145,10 +145,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: PowstonConfigEntry) -> b
         mqtt_prefix=prefix,
     )
 
-    # Register the site device first so inverter devices can reference it via_device.
-    dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **site_device_info(entry.runtime_data)
+    # Register the site device first so inverter devices can name it as their via
+    # device. Pass plain keyword arguments: unpacking a DeviceInfo is deprecated.
+    site_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **site_device_fields(entry.runtime_data)
     )
+    entry.runtime_data.site_device_id = site_device.id
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

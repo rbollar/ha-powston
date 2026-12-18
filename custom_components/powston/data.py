@@ -25,6 +25,7 @@ class PowstonData:
     params: PowstonParamsCoordinator
     mqtt: PowstonMqtt | None
     mqtt_prefix: str
+    site_device_id: str | None = None
 
 
 type PowstonConfigEntry = ConfigEntry[PowstonData]

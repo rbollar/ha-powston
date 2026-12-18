@@ -479,7 +479,8 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
 - [ ] Multi-inverter sites: `auto_tuned_in_effect` passes if any inverter has the
       script enabled, but Powston's spec says the POST targets the primary inverter's
       script.
-- [ ] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8.
+- [x] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8: done
+      on branch `device-info-2026-12` (2026-12-19); see "Device info for HA 2026.12" below.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
 - [ ] Check response-field drift against a live site (read-only).
@@ -599,3 +600,36 @@ carries them (`aemo/<STATE>/price` and the discovery topics).
 
 Not checked live: whether Powston still offers a switch to turn discovery publishing
 off (the site record has an `ha_publish` field).
+
+## Device info for HA 2026.12 (branch `device-info-2026-12`, 2026-12-19)
+
+0.4.0 from the Marketplace went live on Rick's HA 2026.12.2 on 2026-12-19 (restart
+07:40 AEST). The config entry carried over: 262 powston entities, Scheduled changes 0,
+no errors. The ha-config session reported two frame-helper deprecation warnings from
+`powston`:
+
+1. "calls `DeviceInfo.keys()` or unpacks it; use `as_dict()` instead". In 2026.12
+   `DeviceInfo` is a dataclass, not a TypedDict. `__init__.py` unpacked
+   `site_device_info(...)` into `async_get_or_create`.
+2. `async_get_or_create` got the deprecated `via_device` (four times at setup, once per
+   inverter device). `via_device_id` was added in 2026.8.0, and `via_device` is
+   removed in 2027.8.
+
+Fix:
+
+- `entity.site_device_fields()` returns plain keyword arguments. `__init__.py` passes
+  those to `async_get_or_create` and stores the site device's id on
+  `PowstonData.site_device_id`. `site_device_info()` builds its `DeviceInfo` from the
+  same fields.
+- Inverter devices use `via_device_id=<site device id>` on HA 2026.8 and later, and
+  `via_device` on older versions (`hacs.json` still allows 2025.6). `async_get_or_create`
+  has had a `via_device_id` parameter only since 2026.8.0 (checked in core's
+  `device_registry.py` at tags 2025.6.0, 2026.1.0, 2026.3.0, 2026.5.0, 2026.6.0,
+  2026.7.0, 2026.8.0 and 2026.9.0).
+- New test `test_inverter_device_is_linked_to_site_device`: the inverter device's
+  `via_device_id` is the site device's id, and no deprecation is logged.
+
+Not verified locally: the `as_dict()` warning only exists in HA 2026.12, and the test
+environment is HA 2026.10.4 (pytest-homeassistant-custom-component 0.13.375 is still
+the latest). The fix removes the only place that unpacked a `DeviceInfo`. Confirm on
+Rick's HA after the update by checking that the log no longer shows either warning.
