@@ -495,7 +495,12 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
       review. In hacs/default, marking it **Ready for review** is how the author asks for
       another review. Done 2026-12-15 (`gh pr ready 15839 --repo hacs/default`; Rick: "go
       ahead").
-- [ ] Wait for frenck's re-review on #15839.
+- [x] frenck approved and merged #15839 (2026-12-17 22:58 UTC). HACS publishes its
+      catalog from the `generate-hacs-data` workflow in hacs/integration (cron every
+      4 hours; a maintainer approves the publish step). Rick confirmed Powston is in the
+      Marketplace on 2026-12-19. data-v2.hacs.xyz lists it at 0.4.0 (repository id
+      1354529279). The Home Assistant session was told; ha-config still had a manual
+      0.2.1 copy at the time.
 - [ ] Propose a supported way for Home Assistant to send data to Powston (scoped MQTT
       write, or a REST ingest) now that site MQTT logins are going read-only.
 
