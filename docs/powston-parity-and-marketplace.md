@@ -479,8 +479,8 @@ Also seen: the integration calls `device_registry.async_get_or_create` with
 - [ ] Multi-inverter sites: `auto_tuned_in_effect` passes if any inverter has the
       script enabled, but Powston's spec says the POST targets the primary inverter's
       script.
-- [x] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8: done
-      on branch `device-info-2026-12` (2026-12-19); see "Device info for HA 2026.12" below.
+- [x] Replace the deprecated `via_device` with `via_device_id` before HA 2027.8: released
+      in 0.4.1 (2026-12-19); see "Device info for HA 2026.12" below.
 - [ ] Optional: a `logo.png` sized to the brand rules (landscape, shortest side
       128–256 px) and dark variants. Only `icon.png` is required.
 - [ ] Check response-field drift against a live site (read-only).
@@ -601,7 +601,7 @@ carries them (`aemo/<STATE>/price` and the discovery topics).
 Not checked live: whether Powston still offers a switch to turn discovery publishing
 off (the site record has an `ha_publish` field).
 
-## Device info for HA 2026.12 (branch `device-info-2026-12`, 2026-12-19)
+## Device info for HA 2026.12 (released in 0.4.1, 2026-12-19)
 
 0.4.0 from the Marketplace went live on Rick's HA 2026.12.2 on 2026-12-19 (restart
 07:40 AEST). The config entry carried over: 262 powston entities, Scheduled changes 0,
@@ -629,7 +629,8 @@ Fix:
 - New test `test_inverter_device_is_linked_to_site_device`: the inverter device's
   `via_device_id` is the site device's id, and no deprecation is logged.
 
-Not verified locally: the `as_dict()` warning only exists in HA 2026.12, and the test
-environment is HA 2026.10.4 (pytest-homeassistant-custom-component 0.13.375 is still
-the latest). The fix removes the only place that unpacked a `DeviceInfo`. Confirm on
-Rick's HA after the update by checking that the log no longer shows either warning.
+Confirmed live (ha-config session, 2026-12-19): 0.4.1 running on HA 2026.12.2 since the
+13:50 AEST restart. By 14:07 the log had neither warning and no other powston warnings
+or errors, apart from the loader's standard custom-integration notice. 262 entities.
+The local tests couldn't show the `as_dict()` warning: they run on HA 2026.10.4
+(pytest-homeassistant-custom-component 0.13.375 is still the latest).
