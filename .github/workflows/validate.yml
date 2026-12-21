@@ -34,7 +34,9 @@ jobs:
           python-version: "3.14"
       # The test package pins its matching Home Assistant; installing homeassistant
       # separately lets pip fall back to an ancient, incompatible test package.
-      - run: pip install pytest-homeassistant-custom-component aiomqtt==2.5.1
+      # habluetooth 10 dropped habluetooth.util.recover_adapter, which the test package
+      # (0.13.375) patches in every test. Remove the cap when a newer one works without it.
+      - run: pip install pytest-homeassistant-custom-component aiomqtt==2.5.1 "habluetooth<10"
       - run: python -m pytest tests -q
 
   lint:

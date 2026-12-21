@@ -634,3 +634,13 @@ Confirmed live (ha-config session, 2026-12-19): 0.4.1 running on HA 2026.12.2 si
 or errors, apart from the loader's standard custom-integration notice. 262 entities.
 The local tests couldn't show the `as_dict()` warning: they run on HA 2026.10.4
 (pytest-homeassistant-custom-component 0.13.375 is still the latest).
+
+## Scheduled CI failure (2026-12-21)
+
+The weekly run 50778102940 failed in Pytest on f20d953, the commit that passed on
+2026-12-19 (run 50452518495). Tests errored at setup with `habluetooth.util ... does
+not have the attribute 'recover_adapter'`. The integration doesn't use habluetooth.
+It comes in through Home Assistant with no upper limit, and went from 9.0.0 in the
+passing run to 10.0.1 in the failing one (10.0.0 was released 2026-12-20). The test
+package was 0.13.375 in both. Fix: CI installs `habluetooth<10`. Remove the cap once a
+newer test package works without it.
