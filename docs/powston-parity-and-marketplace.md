@@ -645,7 +645,7 @@ passing run to 10.0.1 in the failing one (10.0.0 was released 2026-12-20). The t
 package was 0.13.375 in both. Fix: CI installs `habluetooth<10`. Remove the cap once a
 newer test package works without it.
 
-## Code review fixes (branch `fixes-0.4.2`, 2026-12-31, not released)
+## Code review fixes (branch `fixes-0.4.2`, 2026-12-31, pre-release 0.5.0)
 
 An outside review of 0.4.1 is in `docs/review-2026-12-31.md`, with verification notes at
 the end. The reviewer agreed with the notes. Two commits:
@@ -678,7 +678,10 @@ is 0.5.0, because removing the option is a breaking change.
 
 Open:
 
-- [ ] Push and publish 0.5.0, as a GitHub pre-release first (needs Rick's go-ahead).
+- [x] Published 0.5.0 as a GitHub pre-release from `f3997cc` on `fixes-0.4.2`,
+      2026-12-31, after all four checks passed. 0.4.1 is still the latest full release.
+- [ ] Merge into main and make 0.5.0 the full release, after the live checks below
+      (needs Rick's go-ahead).
 - [ ] On a live Home Assistant: clean log, config entry at minor version 2, MQTT
       connected, no REST live-data polls while MQTT is fresh.
 - [ ] Check a real diagnostics download for identifiers that survive redaction. The
