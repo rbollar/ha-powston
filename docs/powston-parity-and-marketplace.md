@@ -644,3 +644,34 @@ It comes in through Home Assistant with no upper limit, and went from 9.0.0 in t
 passing run to 10.0.1 in the failing one (10.0.0 was released 2026-12-20). The test
 package was 0.13.375 in both. Fix: CI installs `habluetooth<10`. Remove the cap once a
 newer test package works without it.
+
+## Code review fixes (branch `fixes-0.4.2`, 2026-12-31, not released)
+
+An outside review of 0.4.1 is in `docs/review-2026-12-31.md`, with verification notes at
+the end. The reviewer agreed with the notes. Two commits, so the breaking one can be
+dropped:
+
+1. Fixes:
+   - Diagnostics redact `user_code_name` and `paused_reason`. Script names had still
+     leaked, although the 0.4.0 notes and the #15839 reply said they were hidden.
+     Diagnostics also work before setup has succeeded.
+   - Price and per-inverter decision data go unavailable after 15 minutes or two refresh
+     intervals without a good answer, whichever is longer, with one warning. Live data
+     for one inverter does the same after 15 minutes.
+   - MQTT freshness is per inverter. MQTT messages no longer restart the REST poll timer
+     (`async_set_updated_data` does; `_push` doesn't), and values that arrive during a
+     poll are kept.
+   - AEMO and cheapest-hour sensors start enabled on new installs. Existing installs
+     keep their current setting.
+   - Scheduled changes is unavailable, not 0, until Powston has answered once.
+   - `set_manual_action` rejects unknown fields. `start_time` and `end_time`, which used
+     to pass through unlisted, are still accepted.
+2. MQTT is always encrypted. Rick asked: "Is there a good reason to allow a user to
+   disable mqtt encryption?" None was found. The option is gone; config entry minor
+   version 2 drops the saved switch and moves port 1883 to 8883. Breaking for a local
+   broker relay without TLS.
+
+Left alone: M4 to M8 (hypothetical, unreachable or cosmetic) and the remaining lows.
+Tests use mocks on HA 2026.10.4. Not yet run on a live Home Assistant.
+
+Open: Rick to decide on the encryption change, the version number and the release.
