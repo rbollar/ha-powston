@@ -648,8 +648,7 @@ newer test package works without it.
 ## Code review fixes (branch `fixes-0.4.2`, 2026-12-31, not released)
 
 An outside review of 0.4.1 is in `docs/review-2026-12-31.md`, with verification notes at
-the end. The reviewer agreed with the notes. Two commits, so the breaking one can be
-dropped:
+the end. The reviewer agreed with the notes. Two commits:
 
 1. Fixes:
    - Diagnostics redact `user_code_name` and `paused_reason`. Script names had still
@@ -674,4 +673,13 @@ dropped:
 Left alone: M4 to M8 (hypothetical, unreachable or cosmetic) and the remaining lows.
 Tests use mocks on HA 2026.10.4. Not yet run on a live Home Assistant.
 
-Open: Rick to decide on the encryption change, the version number and the release.
+Rick approved the encryption change (2026-12-31): "Yes, always encrypt MQTT". The version
+is 0.5.0, because removing the option is a breaking change.
+
+Open:
+
+- [ ] Push and publish 0.5.0, as a GitHub pre-release first (needs Rick's go-ahead).
+- [ ] On a live Home Assistant: clean log, config entry at minor version 2, MQTT
+      connected, no REST live-data polls while MQTT is fresh.
+- [ ] Check a real diagnostics download for identifiers that survive redaction. The
+      tests only use made-up data. Keep the download out of this repo.
