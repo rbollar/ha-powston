@@ -58,6 +58,8 @@ from .tuning import (
 
 _LOGGER = logging.getLogger(__name__)
 
+_TARGET_KEYS = ("device_id", "entity_id", "area_id", "label_id", "floor_id")
+
 _MANUAL_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_MODE): cv.string,
@@ -71,8 +73,10 @@ _MANUAL_SCHEMA = vol.Schema(
         vol.Optional("max_sell_price"): vol.Coerce(float),
         vol.Optional("action_params"): dict,
         vol.Optional(ATTR_EXPORT_LIMIT): cv.boolean,
-    },
-    extra=vol.ALLOW_EXTRA,
+        vol.Optional("start_time"): cv.string,
+        vol.Optional("end_time"): cv.string,
+        **{vol.Optional(key): object for key in _TARGET_KEYS},
+    }
 )
 
 _SCHEDULE_SCHEMA = vol.Schema(
@@ -113,8 +117,6 @@ _CANCEL_SCHEMA = vol.Schema(
     {vol.Required(ATTR_CHANGE_ID): vol.Coerce(int)},
     extra=vol.ALLOW_EXTRA,
 )
-
-_TARGET_KEYS = ("device_id", "entity_id", "area_id", "label_id", "floor_id")
 
 
 def _loaded_entries(hass: HomeAssistant) -> list[PowstonConfigEntry]:

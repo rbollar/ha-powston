@@ -317,7 +317,8 @@ async def test_tuning_refusal_does_not_force_reauth(
     entry = await _setup(hass)
     assert entry.state is ConfigEntryState.LOADED
     assert hass.states.get("sensor.powston_logger1000_10001_battery_state_of_charge") is not None
-    assert hass.states.get("sensor.powston_demo_scheduled_changes").state == "0"
+    # Refused means unknown, not "nothing scheduled".
+    assert hass.states.get("sensor.powston_demo_scheduled_changes").state == "unavailable"
 
 
 @pytest.mark.usefixtures("mock_mqtt")

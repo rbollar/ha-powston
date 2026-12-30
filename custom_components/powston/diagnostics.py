@@ -52,6 +52,8 @@ TO_REDACT = {
     "chargebee_subscription_id",
     "serial_number",
     "user_code",
+    "user_code_name",
+    "paused_reason",
     "weather_data",
     "history_buy_prices",
     "history_sell_prices",
@@ -63,13 +65,17 @@ TO_REDACT = {
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: PowstonConfigEntry
 ) -> dict[str, Any]:
-    data = entry.runtime_data
+    entry_info = {
+        "data": async_redact_data(dict(entry.data), TO_REDACT),
+        "options": async_redact_data(dict(entry.options), TO_REDACT),
+    }
+    # Unset until setup succeeds, which is when a download is most useful.
+    data = getattr(entry, "runtime_data", None)
+    if data is None:
+        return {"entry": entry_info, "loaded": False}
     params = data.params.data
     return {
-        "entry": {
-            "data": async_redact_data(dict(entry.data), TO_REDACT),
-            "options": async_redact_data(dict(entry.options), TO_REDACT),
-        },
+        "entry": entry_info,
         "site": async_redact_data(data.site, TO_REDACT),
         "inverters": async_redact_data(data.inverters, TO_REDACT),
         "mqtt": {

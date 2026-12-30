@@ -15,7 +15,7 @@ from custom_components.powston.const import (
 from custom_components.powston.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.core import HomeAssistant
 
-from .conftest import INVERTER, SITE
+from .conftest import INVERTER, PARAMS, SITE
 from .test_init import ENTRY_DATA
 
 LOGIN = "zqlogin"
@@ -33,6 +33,7 @@ async def test_diagnostics_redact_identifiers(
     mock_api.get_inverters.return_value = [{**INVERTER, "name": SITE_NAME}]
     mock_api.get_manual_actions.return_value = [{"id": 1, "mode": "charge", "notes": NOTE}]
     mock_api.get_user_codes.return_value = [{"id": 3001, "name": SCRIPT, "enabled": True}]
+    mock_api.get_inverter_params.return_value = {**PARAMS, "user_code_name": SCRIPT}
     mock_mqtt.topics = [f"{LOGIN}/powston/+/state"]
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -47,3 +48,11 @@ async def test_diagnostics_redact_identifiers(
     text = json.dumps(await async_get_config_entry_diagnostics(hass, entry), default=str)
     for secret in (LOGIN, SITE_NAME, NOTE, SCRIPT, "secret", ENTRY_DATA["api_key"]):
         assert secret not in text, secret
+
+
+async def test_diagnostics_before_setup_succeeds(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="42")
+    entry.add_to_hass(hass)
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    assert result["loaded"] is False
+    assert ENTRY_DATA["api_key"] not in json.dumps(result)

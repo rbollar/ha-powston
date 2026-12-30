@@ -110,7 +110,7 @@ async def test_setup_creates_entities(hass: HomeAssistant, mock_api: AsyncMock) 
     assert (
         hass.states.get("sensor.powston_logger1000_10001_battery_state_of_charge").state == "55.0"
     )
-    assert runtime.mqtt_fresh
+    assert runtime.mqtt_fresh(10001)
 
     runtime.handle_mqtt_status(True)
     await hass.async_block_till_done()

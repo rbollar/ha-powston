@@ -34,6 +34,8 @@ DEFAULT_MANUAL_MINUTES: Final = 60
 # REST fallback polling cadence and how long MQTT may be silent before REST kicks in.
 RUNTIME_POLL_SECONDS: Final = 60
 MQTT_STALE_SECONDS: Final = 180
+# How long the last good values stay up while Powston can't supply newer ones.
+MAX_DATA_AGE_SECONDS: Final = 900
 
 # Manual action modes accepted by Powston's set_manual_action endpoint.
 MANUAL_ACTIONS: Final = ["auto", "charge", "discharge", "import", "export", "stopped"]

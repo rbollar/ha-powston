@@ -435,6 +435,8 @@ INVERTER_PARAMS_SENSORS: tuple[PowstonSensorDescription, ...] = (
     ),
 )
 
+# Not optional: MQTT is still connecting when these are created, so "no value yet"
+# would leave them disabled on every new install.
 SITE_LIVE_SENSORS: tuple[PowstonSensorDescription, ...] = tuple(
     [
         PowstonSensorDescription(
@@ -446,7 +448,6 @@ SITE_LIVE_SENSORS: tuple[PowstonSensorDescription, ...] = tuple(
             state_class=SensorStateClass.MEASUREMENT,
             suggested_display_precision=2,
             icon="mdi:transmission-tower",
-            optional=True,
         )
     ]
     + [
@@ -458,7 +459,6 @@ SITE_LIVE_SENSORS: tuple[PowstonSensorDescription, ...] = tuple(
             attrs_fn=(
                 lambda d, hours=hours: {"confidence": d.get(f"grid_cost_{hours}_hour_confidence")}
             ),
-            optional=True,
         )
         for hours in range(1, 6)
     ]
@@ -622,7 +622,7 @@ def _source_dict(
         # Off the PowstonAutoTuned script, Powston returns defaults nothing uses.
         return params.tuning if params.tuning_in_effect else None
     if description.source == "scheduled":
-        return {"changes": params.scheduled}
+        return None if params.scheduled is None else {"changes": params.scheduled}
     return None
 
 
