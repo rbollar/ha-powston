@@ -30,7 +30,6 @@ from .const import (
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PREFIX,
-    CONF_MQTT_TLS,
     CONF_MQTT_USER,
     CONF_NEM_STATE,
     CONF_PARAMS_INTERVAL,
@@ -39,7 +38,6 @@ from .const import (
     DEFAULT_MANUAL_MINUTES,
     DEFAULT_MQTT_HOST,
     DEFAULT_MQTT_PORT,
-    DEFAULT_MQTT_TLS,
     DEFAULT_PARAMS_INTERVAL,
     DOMAIN,
 )
@@ -71,6 +69,19 @@ __all__ = ["CONF_MANUAL_MINUTES", "DEFAULT_MANUAL_MINUTES", "DOMAIN"]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register domain services."""
     async_setup_services(hass)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: PowstonConfigEntry) -> bool:
+    """Bring older entries up to date."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        # MQTT is always encrypted now: drop the switch, and leave the plaintext port.
+        options = {k: v for k, v in entry.options.items() if k != "mqtt_tls"}
+        if options.get(CONF_MQTT_PORT) == 1883:
+            options[CONF_MQTT_PORT] = DEFAULT_MQTT_PORT
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
     return True
 
 
@@ -116,7 +127,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: PowstonConfigEntry) -> b
             hass,
             host=str(options.get(CONF_MQTT_HOST) or DEFAULT_MQTT_HOST),
             port=int(options.get(CONF_MQTT_PORT) or DEFAULT_MQTT_PORT),
-            tls=bool(options.get(CONF_MQTT_TLS, DEFAULT_MQTT_TLS)),
             username=mqtt_user,
             password=mqtt_password,
             prefix=prefix,

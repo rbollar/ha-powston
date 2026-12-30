@@ -43,7 +43,6 @@
           "mqtt_enabled": "Use Powston MQTT for live data",
           "mqtt_host": "MQTT host",
           "mqtt_port": "MQTT port",
-          "mqtt_tls": "Use TLS",
           "mqtt_prefix": "MQTT topic prefix (normally your MQTT username)",
           "params_interval": "REST refresh interval",
           "manual_minutes": "Duration of manual actions set from the select entity"

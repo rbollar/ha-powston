@@ -45,7 +45,6 @@ from .const import (
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PREFIX,
-    CONF_MQTT_TLS,
     CONF_MQTT_USER,
     CONF_NEM_STATE,
     CONF_PARAMS_INTERVAL,
@@ -54,7 +53,6 @@ from .const import (
     DEFAULT_MANUAL_MINUTES,
     DEFAULT_MQTT_HOST,
     DEFAULT_MQTT_PORT,
-    DEFAULT_MQTT_TLS,
     DEFAULT_PARAMS_INTERVAL,
     DOMAIN,
     MIN_PARAMS_INTERVAL,
@@ -81,6 +79,7 @@ class PowstonConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the UI setup: API key, then site selection."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._api_key: str | None = None
@@ -166,7 +165,6 @@ class PowstonConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_MQTT_ENABLED: bool(mqtt_user and mqtt_password),
             CONF_MQTT_HOST: DEFAULT_MQTT_HOST,
             CONF_MQTT_PORT: DEFAULT_MQTT_PORT,
-            CONF_MQTT_TLS: DEFAULT_MQTT_TLS,
             CONF_MQTT_PREFIX: mqtt_user or "",
             CONF_PARAMS_INTERVAL: DEFAULT_PARAMS_INTERVAL,
             CONF_MANUAL_MINUTES: DEFAULT_MANUAL_MINUTES,
@@ -226,9 +224,6 @@ class PowstonOptionsFlow(OptionsFlow):
                 ): NumberSelector(
                     NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
                 ),
-                vol.Required(
-                    CONF_MQTT_TLS, default=opts.get(CONF_MQTT_TLS, DEFAULT_MQTT_TLS)
-                ): BooleanSelector(),
                 vol.Required(CONF_MQTT_PREFIX, default=default_prefix): TextSelector(),
                 vol.Required(
                     CONF_PARAMS_INTERVAL,

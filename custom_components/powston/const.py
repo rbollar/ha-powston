@@ -11,7 +11,6 @@ APP_URL: Final = "https://app.powston.com"
 
 DEFAULT_MQTT_HOST: Final = "mqtt.powston.com"
 DEFAULT_MQTT_PORT: Final = 8883
-DEFAULT_MQTT_TLS: Final = True
 
 CONF_API_KEY: Final = "api_key"
 CONF_SITE_ID: Final = "site_id"
@@ -20,7 +19,6 @@ CONF_NEM_STATE: Final = "nem_state"
 CONF_MQTT_ENABLED: Final = "mqtt_enabled"
 CONF_MQTT_HOST: Final = "mqtt_host"
 CONF_MQTT_PORT: Final = "mqtt_port"
-CONF_MQTT_TLS: Final = "mqtt_tls"
 CONF_MQTT_USER: Final = "mqtt_user"
 CONF_MQTT_PASSWORD: Final = "mqtt_password"
 CONF_MQTT_PREFIX: Final = "mqtt_prefix"

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+import asyncio
+import ssl
+from typing import Any
+from unittest.mock import AsyncMock, patch
 
+import aiomqtt
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -16,6 +20,7 @@ from custom_components.powston.const import (
     CONF_SITE_ID,
     DOMAIN,
 )
+from custom_components.powston.mqtt import PowstonMqtt
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -215,3 +220,55 @@ async def test_inverter_device_is_linked_to_site_device(
     assert "as_dict()" not in caplog.text
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("saved_port", "port"), [(1883, 8883), (8883, 8883), (9999, 9999)])
+async def test_plaintext_mqtt_options_are_migrated(
+    hass: HomeAssistant,
+    mock_api: AsyncMock,
+    mock_mqtt: AsyncMock,
+    saved_port: int,
+    port: int,
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=ENTRY_DATA,
+        options={"mqtt_tls": False, "mqtt_port": saved_port, "manual_minutes": 30},
+        unique_id="42",
+        version=1,
+        minor_version=1,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert dict(entry.options) == {"mqtt_port": port, "manual_minutes": 30}
+    assert entry.minor_version == 2
+
+
+async def test_mqtt_connects_with_verified_tls(hass: HomeAssistant) -> None:
+    client = PowstonMqtt(
+        hass,
+        host="mqtt.example",
+        port=8883,
+        username="demo",
+        password="secret",
+        prefix="demo",
+        nem_state=None,
+        client_id="test",
+        on_inverter=lambda *_: None,
+        on_site_value=lambda *_: None,
+        on_status=lambda *_: None,
+    )
+    called = asyncio.Event()
+
+    def connect(**kwargs: Any) -> None:
+        called.set()
+        raise aiomqtt.MqttError("stop here")
+
+    with patch("custom_components.powston.mqtt.aiomqtt.Client", side_effect=connect) as cls:
+        await client.async_start()
+        async with asyncio.timeout(5):
+            await called.wait()
+        await client.async_stop()
+    context = cls.call_args.kwargs["tls_context"]
+    assert context.verify_mode is ssl.CERT_REQUIRED
+    assert context.check_hostname

@@ -106,7 +106,7 @@ Home Assistant stores it in its own configuration.
 | Option | Default | Notes |
 |---|---|---|
 | Use Powston MQTT | on | Turn off to run REST-only. Live data then refreshes every minute or so from REST, and the AEMO spot price and cheapest-hour price sensors stay empty, because only MQTT carries them |
-| MQTT host / port / TLS | `mqtt.powston.com` / `8883` / on | Port 1883 without TLS also works |
+| MQTT host / port | `mqtt.powston.com` / `8883` | Always encrypted (TLS) |
 | MQTT topic prefix | your MQTT username | Change only if Powston told you to |
 | REST refresh interval | 300 s | Decision context, prices, scripts |
 | Manual action duration | 60 min | Used by the manual action select |

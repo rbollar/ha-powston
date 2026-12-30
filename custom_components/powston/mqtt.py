@@ -39,7 +39,6 @@ class PowstonMqtt:
         *,
         host: str,
         port: int,
-        tls: bool,
         username: str,
         password: str,
         prefix: str,
@@ -52,7 +51,6 @@ class PowstonMqtt:
         self._hass = hass
         self._host = host
         self._port = port
-        self._tls = tls
         self._username = username
         self._password = password
         self._prefix = prefix.strip("/")
@@ -94,10 +92,9 @@ class PowstonMqtt:
 
     async def _run(self) -> None:
         backoff = 5
-        tls_context: ssl.SSLContext | None = None
-        if self._tls:
-            # Loading the system CA bundle is blocking I/O.
-            tls_context = await self._hass.async_add_executor_job(ssl.create_default_context)
+        # Always encrypted: the login goes over this connection. Loading the system CA
+        # bundle is blocking I/O.
+        tls_context = await self._hass.async_add_executor_job(ssl.create_default_context)
         while True:
             try:
                 async with aiomqtt.Client(
