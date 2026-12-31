@@ -645,7 +645,7 @@ passing run to 10.0.1 in the failing one (10.0.0 was released 2026-12-20). The t
 package was 0.13.375 in both. Fix: CI installs `habluetooth<10`. Remove the cap once a
 newer test package works without it.
 
-## Code review fixes (branch `fixes-0.4.2`, 2026-12-31, pre-release 0.5.0)
+## Code review fixes (2026-12-31, released as 0.5.2)
 
 An outside review of 0.4.1 is in `docs/review-2026-12-31.md`, with verification notes at
 the end. The reviewer agreed with the notes. Two commits:
@@ -680,8 +680,8 @@ Open:
 
 - [x] Published 0.5.0 as a GitHub pre-release from `f3997cc` on `fixes-0.4.2`,
       2026-12-31, after all four checks passed. 0.4.1 is still the latest full release.
-- [ ] Merge into main and make 0.5.2 the full release, after a clean diagnostics check
-      (needs Rick's go-ahead).
+- [x] Merged into main and made 0.5.2 the full release (2026-12-31, Rick: "yes"), with
+      notes covering everything since 0.4.1.
 - [x] Live check of 0.5.0 on HA 2026.12.2 (2026-12-31, by the ha-config session): no
       Powston errors or warnings in about 3 minutes after the restart; config entry at
       minor version 2; MQTT connected; no REST live-data call in the one poll cycle
