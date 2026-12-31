@@ -112,6 +112,39 @@ async def test_diagnostics_redact_real_field_names(
     assert result["params"]["codes"]["inverter_1"][0]["enabled"] is True
 
 
+async def test_diagnostics_site_id_in_key_names(
+    hass: HomeAssistant, mock_api: AsyncMock, mock_mqtt: AsyncMock
+) -> None:
+    """A real 0.5.1 download had the site id inside key names (2026-12-31)."""
+    mock_api.get_inverter_params.return_value = {
+        **PARAMS,
+        "mqtt_data": {"contracts": {"site_42_sell_kw": 1.5}, "note": "zq owner text"},
+        "trading": {"site_42_sell_kw": 1.5, "inverter_10001_kw": 2, "site_420_kw": 3},
+        "schedule": {"41": "auto", "42": "export"},
+        "info": "Site 42 at 42%, site_id=42",
+        "site_link": "https://example.com/?site=42",
+    }
+    mock_api.get_site.return_value = {**SITE, "install_cost": 98765}
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="42")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    text = json.dumps(result, default=str)
+    for secret in ("site_42_", "10001", "zq owner text", "98765", "site=42"):
+        assert secret not in text, secret
+    params = result["params"]["inverters"]["inverter_1"]
+    assert params["trading"] == {
+        "site_X_sell_kw": 1.5,
+        "inverter_inverter_1_kw": 2,
+        "site_420_kw": 3,
+    }
+    # Interval numbers and percentages that happen to match stay readable.
+    assert params["schedule"] == {"41": "auto", "42": "export"}
+    assert params["info"] == "Site X at 42%, site_id=X"
+
+
 async def test_diagnostics_before_setup_succeeds(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options={}, unique_id="42")
     entry.add_to_hass(hass)

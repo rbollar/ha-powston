@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.components.diagnostics import REDACTED
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_MQTT_PREFIX, CONF_MQTT_USER
+from .const import CONF_MQTT_PREFIX, CONF_MQTT_USER, CONF_SITE_ID
 from .data import PowstonConfigEntry
 
 # Whole keys to hide that the word rule below doesn't catch.
@@ -19,6 +19,9 @@ TO_REDACT = {
     "username",
     "notes",
     "location",
+    "install_cost",
+    # Whatever the owner's own system publishes, so it can hold anything.
+    "mqtt_data",
     "vendor_keys",
     "user_code",
     "paused_reason",
@@ -44,6 +47,7 @@ REDACT_WORDS = {
     "mac",
     "mobile",
     "name",
+    "note",
     "nmi",
     "password",
     "phone",
@@ -69,15 +73,38 @@ def _is_private(key: Any) -> bool:
     return key in TO_REDACT or not REDACT_WORDS.isdisjoint(words)
 
 
+def _clean_text(text: str, labels: dict[str, str]) -> str:
+    text = _EMAIL.sub(REDACTED, text)
+    for found, label in labels.items():
+        text = re.sub(found, label, text, flags=re.IGNORECASE)
+    return text
+
+
+def _clean_key(key: Any, labels: dict[str, str]) -> Any:
+    cleaned = _clean_text(str(key), labels)
+    return key if cleaned == str(key) else cleaned
+
+
+def _labels(site_id: Any, inverter_ids: list[Any]) -> dict[str, str]:
+    """Patterns for ids quoted in text or key names, and what to show instead."""
+    labels = {
+        rf"(?<!\d){re.escape(str(inverter_id))}(?!\d)": f"inverter_{n}"
+        for n, inverter_id in enumerate(inverter_ids, 1)
+    }
+    if site_id is not None:
+        # Site ids can be short, so only next to "site": a bare 42 may be a percentage.
+        labels[rf"(site(?:[ _-]?id)?[^a-z0-9]{{0,3}}){re.escape(str(site_id))}(?!\d)"] = r"\1X"
+    return labels
+
+
 def _redact(value: Any, labels: dict[str, str]) -> Any:
     """Copy ``value`` without identifiers.
 
-    ``labels`` maps each inverter id to a stand-in, for ids used as dictionary keys or
-    quoted in text. Empty values stay, because "not set" is worth knowing.
+    Empty values stay, because "not set" is worth knowing.
     """
     if isinstance(value, dict):
         return {
-            labels.get(str(key), key): REDACTED
+            _clean_key(key, labels): REDACTED
             if _is_private(key) and item not in (None, "")
             else _redact(item, labels)
             for key, item in value.items()
@@ -85,9 +112,7 @@ def _redact(value: Any, labels: dict[str, str]) -> Any:
     if isinstance(value, (list, tuple)):
         return [_redact(item, labels) for item in value]
     if isinstance(value, str):
-        value = _EMAIL.sub(REDACTED, value)
-        for inverter_id, label in labels.items():
-            value = re.sub(rf"(?<!\d){re.escape(inverter_id)}(?!\d)", label, value)
+        return _clean_text(value, labels)
     return value
 
 
@@ -96,11 +121,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     # Unset until setup succeeds, which is when a download is most useful.
     data = getattr(entry, "runtime_data", None)
-    labels = (
-        {str(inverter_id): f"inverter_{n}" for n, inverter_id in enumerate(data.inverters, 1)}
-        if data
-        else {}
-    )
+    labels = _labels(entry.data.get(CONF_SITE_ID), list(data.inverters) if data else [])
     entry_info = {
         "data": _redact(dict(entry.data), labels),
         "options": _redact(dict(entry.options), labels),

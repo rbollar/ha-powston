@@ -680,7 +680,7 @@ Open:
 
 - [x] Published 0.5.0 as a GitHub pre-release from `f3997cc` on `fixes-0.4.2`,
       2026-12-31, after all four checks passed. 0.4.1 is still the latest full release.
-- [ ] Merge into main and make 0.5.1 the full release, after a clean diagnostics check
+- [ ] Merge into main and make 0.5.2 the full release, after a clean diagnostics check
       (needs Rick's go-ahead).
 - [x] Live check of 0.5.0 on HA 2026.12.2 (2026-12-31, by the ha-config session): no
       Powston errors or warnings in about 3 minutes after the restart; config entry at
@@ -689,8 +689,9 @@ Open:
 - [x] Real diagnostics download from 0.5.0: NOT clean. See "Diagnostics leak" below.
 - [x] Published 0.5.1 with the diagnostics fix as a GitHub pre-release from `b7f4fe2`,
       2026-12-31, after all four checks passed.
-- [ ] Repeat the check on a real 0.5.1 download, searching for the real values as well
-      as key names.
+- [x] Real 0.5.1 download, searched by value as well as key name (2026-12-31): one leak
+      left, the site id inside key names. See below. Log clean, MQTT connected.
+- [ ] Publish 0.5.2 with that fix (needs Rick's go-ahead), then repeat the check.
 
 Not checked live: moving a saved port 1883 to 8883 (that install already used 8883), an
 inverter going quiet, data expiring after 15 minutes, Scheduled changes when Powston
@@ -710,3 +711,19 @@ miss after `user_code_name`. `diagnostics.py` now hides any key containing a wor
 `id`, `uuid`, `email`, `name` or `key` (except `product_name`), hides email addresses
 inside text, and shows inverter ids as `inverter_1`, `inverter_2`. The new test uses the
 field names from the real download with made-up values, and fails on the 0.5.0 code.
+
+### Site id in key names, found in 0.5.1, fixed in 0.5.2 (2026-12-31)
+
+`mqtt_data` in the decision data had keys of the form `site_<id>_sell_kw`. 0.5.1 cleaned
+values and whole keys, not ids within a key. 0.5.2:
+
+- hides `mqtt_data` entirely: it's whatever the owner's own system publishes
+- cleans ids inside key names and text. The site id is replaced only next to the word
+  "site", because a short id also matches percentages and interval numbers
+- hides `install_cost` and keys containing `note`
+
+Left readable on purpose, as useful in bug reports: timezone, network, tariff, battery
+model, and the script's own output (`reason`, `user_reason`, `info`, `decisions`). A script
+could write something personal there. Not checked on a real download: NMI (no value to
+search for), a failed setup, more than one inverter. Home Assistant's own part of the file
+includes the config entry id.
