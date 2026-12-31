@@ -687,8 +687,10 @@ Open:
       minor version 2; MQTT connected; no REST live-data call in the one poll cycle
       watched. All entities kept, none newly unavailable.
 - [x] Real diagnostics download from 0.5.0: NOT clean. See "Diagnostics leak" below.
-- [ ] Publish 0.5.1 with the diagnostics fix (needs Rick's go-ahead), then repeat the
-      check on a real download.
+- [x] Published 0.5.1 with the diagnostics fix as a GitHub pre-release from `b7f4fe2`,
+      2026-12-31, after all four checks passed.
+- [ ] Repeat the check on a real 0.5.1 download, searching for the real values as well
+      as key names.
 
 Not checked live: moving a saved port 1883 to 8883 (that install already used 8883), an
 inverter going quiet, data expiring after 15 minutes, Scheduled changes when Powston
