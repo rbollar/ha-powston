@@ -671,7 +671,7 @@ the end. The reviewer agreed with the notes. Two commits:
    broker relay without TLS.
 
 Left alone: M4 to M8 (hypothetical, unreachable or cosmetic) and the remaining lows.
-Tests use mocks on HA 2026.10.4. Not yet run on a live Home Assistant.
+Tests use mocks on HA 2026.10.4. Live results are under Open.
 
 Rick approved the encryption change (2026-12-31): "Yes, always encrypt MQTT". The version
 is 0.5.0, because removing the option is a breaking change.
@@ -680,9 +680,31 @@ Open:
 
 - [x] Published 0.5.0 as a GitHub pre-release from `f3997cc` on `fixes-0.4.2`,
       2026-12-31, after all four checks passed. 0.4.1 is still the latest full release.
-- [ ] Merge into main and make 0.5.0 the full release, after the live checks below
+- [ ] Merge into main and make 0.5.1 the full release, after a clean diagnostics check
       (needs Rick's go-ahead).
-- [ ] On a live Home Assistant: clean log, config entry at minor version 2, MQTT
-      connected, no REST live-data polls while MQTT is fresh.
-- [ ] Check a real diagnostics download for identifiers that survive redaction. The
-      tests only use made-up data. Keep the download out of this repo.
+- [x] Live check of 0.5.0 on HA 2026.12.2 (2026-12-31, by the ha-config session): no
+      Powston errors or warnings in about 3 minutes after the restart; config entry at
+      minor version 2; MQTT connected; no REST live-data call in the one poll cycle
+      watched. All entities kept, none newly unavailable.
+- [x] Real diagnostics download from 0.5.0: NOT clean. See "Diagnostics leak" below.
+- [ ] Publish 0.5.1 with the diagnostics fix (needs Rick's go-ahead), then repeat the
+      check on a real download.
+
+Not checked live: moving a saved port 1883 to 8883 (that install already used 8883), an
+inverter going quiet, data expiring after 15 minutes, Scheduled changes when Powston
+doesn't answer, `set_manual_action` with unknown fields, and new-install defaults. The
+tests cover these with mocks.
+
+### Diagnostics leak found in 0.5.0, fixed in 0.5.1 (2026-12-31)
+
+A real download still contained email addresses (`problem_email` in the script list), the
+site id, inverter ids (as values and as dictionary keys), and other fields named like ids
+(`vendor_uuid`, `amber_site_id`, `owner_user_id` and similar; not checked for real
+values). No API key, MQTT login, prefix, site name or script name was found. Earlier
+versions used the same kind of list, so files from them can contain these too.
+
+Cause: an exact list of key names, which misses any field not on it. This was the second
+miss after `user_code_name`. `diagnostics.py` now hides any key containing a word such as
+`id`, `uuid`, `email`, `name` or `key` (except `product_name`), hides email addresses
+inside text, and shows inverter ids as `inverter_1`, `inverter_2`. The new test uses the
+field names from the real download with made-up values, and fails on the 0.5.0 code.

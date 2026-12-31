@@ -2,57 +2,25 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from homeassistant.components.diagnostics import REDACTED, async_redact_data
+from homeassistant.components.diagnostics import REDACTED
 from homeassistant.core import HomeAssistant
 
-from .const import (
-    CONF_API_KEY,
-    CONF_MQTT_PASSWORD,
-    CONF_MQTT_PREFIX,
-    CONF_MQTT_USER,
-    CONF_SITE_NAME,
-)
+from .const import CONF_MQTT_PREFIX, CONF_MQTT_USER
 from .data import PowstonConfigEntry
 
+# Whole keys to hide that the word rule below doesn't catch.
 TO_REDACT = {
-    CONF_API_KEY,
-    CONF_MQTT_PASSWORD,
     CONF_MQTT_PREFIX,
     CONF_MQTT_USER,
-    CONF_SITE_NAME,
-    "mqtt_password",
     "mqtt_username",
     "username",
-    "email",
-    "name",
-    "display_name",
     "notes",
-    "address",
-    "amber_key",
-    "localvolts_key",
-    "flowpower_key",
-    "pvoutput_api_key",
-    "nmi",
-    "nmi_verified",
-    "lv_nmi",
-    "cb_nmi",
-    "owner_email",
-    "owner_name",
-    "support_email",
-    "support_phone",
     "location",
-    "latitude",
-    "longitude",
-    "postcode",
-    "ip_address",
     "vendor_keys",
-    "vendor_key",
-    "chargebee_subscription_id",
-    "serial_number",
     "user_code",
-    "user_code_name",
     "paused_reason",
     "weather_data",
     "history_buy_prices",
@@ -61,23 +29,89 @@ TO_REDACT = {
     "history_interval_time",
 }
 
+# Powston's payloads gain fields without notice, so hide any key containing one of these
+# words ("problem_email", "amber_site_id", "vendorUuid") instead of listing each one.
+REDACT_WORDS = {
+    "address",
+    "email",
+    "emails",
+    "id",
+    "ids",
+    "ip",
+    "key",
+    "latitude",
+    "longitude",
+    "mac",
+    "mobile",
+    "name",
+    "nmi",
+    "password",
+    "phone",
+    "postcode",
+    "secret",
+    "serial",
+    "token",
+    "url",
+    "uuid",
+}
+
+# Hardware model, not personal, and useful in a bug report.
+KEEP = {"product_name"}
+
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+_EMAIL = re.compile(r"[^\s@<>\"',;:()]+@[^\s@<>\"',;:()]+\.[A-Za-z]{2,}")
+
+
+def _is_private(key: Any) -> bool:
+    if not isinstance(key, str) or key in KEEP:
+        return False
+    words = _CAMEL.sub("_", key).lower().replace("-", "_").split("_")
+    return key in TO_REDACT or not REDACT_WORDS.isdisjoint(words)
+
+
+def _redact(value: Any, labels: dict[str, str]) -> Any:
+    """Copy ``value`` without identifiers.
+
+    ``labels`` maps each inverter id to a stand-in, for ids used as dictionary keys or
+    quoted in text. Empty values stay, because "not set" is worth knowing.
+    """
+    if isinstance(value, dict):
+        return {
+            labels.get(str(key), key): REDACTED
+            if _is_private(key) and item not in (None, "")
+            else _redact(item, labels)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_redact(item, labels) for item in value]
+    if isinstance(value, str):
+        value = _EMAIL.sub(REDACTED, value)
+        for inverter_id, label in labels.items():
+            value = re.sub(rf"(?<!\d){re.escape(inverter_id)}(?!\d)", label, value)
+    return value
+
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: PowstonConfigEntry
 ) -> dict[str, Any]:
-    entry_info = {
-        "data": async_redact_data(dict(entry.data), TO_REDACT),
-        "options": async_redact_data(dict(entry.options), TO_REDACT),
-    }
     # Unset until setup succeeds, which is when a download is most useful.
     data = getattr(entry, "runtime_data", None)
+    labels = (
+        {str(inverter_id): f"inverter_{n}" for n, inverter_id in enumerate(data.inverters, 1)}
+        if data
+        else {}
+    )
+    entry_info = {
+        "data": _redact(dict(entry.data), labels),
+        "options": _redact(dict(entry.options), labels),
+    }
     if data is None:
         return {"entry": entry_info, "loaded": False}
     params = data.params.data
     return {
         "entry": entry_info,
-        "site": async_redact_data(data.site, TO_REDACT),
-        "inverters": async_redact_data(data.inverters, TO_REDACT),
+        "site": _redact(data.site, labels),
+        "inverters": _redact(data.inverters, labels),
         "mqtt": {
             "enabled": data.mqtt is not None,
             "connected": data.runtime.mqtt_connected,
@@ -87,15 +121,15 @@ async def async_get_config_entry_diagnostics(
         },
         "runtime": {
             "last_update_success": data.runtime.last_update_success,
-            "inverters": async_redact_data(data.runtime.data.inverters, TO_REDACT),
-            "site": async_redact_data(data.runtime.data.site, TO_REDACT),
+            "inverters": _redact(data.runtime.data.inverters, labels),
+            "site": _redact(data.runtime.data.site, labels),
         },
         "params": {
             "last_update_success": data.params.last_update_success,
-            "inverters": async_redact_data(params.inverters, TO_REDACT) if params else None,
-            "manual": async_redact_data(params.manual, TO_REDACT) if params else None,
-            "codes": async_redact_data(params.codes, TO_REDACT) if params else None,
-            "price": async_redact_data(params.price, TO_REDACT) if params else None,
-            "stats": async_redact_data(params.stats, TO_REDACT) if params else None,
+            "inverters": _redact(params.inverters, labels) if params else None,
+            "manual": _redact(params.manual, labels) if params else None,
+            "codes": _redact(params.codes, labels) if params else None,
+            "price": _redact(params.price, labels) if params else None,
+            "stats": _redact(params.stats, labels) if params else None,
         },
     }

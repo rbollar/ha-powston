@@ -15,7 +15,7 @@ from custom_components.powston.const import (
 from custom_components.powston.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.core import HomeAssistant
 
-from .conftest import INVERTER, PARAMS, SITE
+from .conftest import INVERTER, PARAMS, RUNTIME, SITE
 from .test_init import ENTRY_DATA
 
 LOGIN = "zqlogin"
@@ -48,6 +48,68 @@ async def test_diagnostics_redact_identifiers(
     text = json.dumps(await async_get_config_entry_diagnostics(hass, entry), default=str)
     for secret in (LOGIN, SITE_NAME, NOTE, SCRIPT, "secret", ENTRY_DATA["api_key"]):
         assert secret not in text, secret
+
+
+async def test_diagnostics_redact_real_field_names(
+    hass: HomeAssistant, mock_api: AsyncMock, mock_mqtt: AsyncMock
+) -> None:
+    """Fields a real 0.5.0 download left readable (2026-12-31), with made-up values."""
+    ids = {
+        key: 770000 + n
+        for n, key in enumerate(
+            (
+                "amber_site_id",
+                "pvoutput_site_id",
+                "owner_user_id",
+                "vendor_id",
+                "vendor_uuid",
+                "charger_id",
+                "ev_connector_id",
+                "primary_utility_meter_id",
+                "utility_meter_record_id",
+                "installer_id",
+                "user_code_id",
+                "_runtime_data_id",
+                "somethingNewId",
+            )
+        )
+    }
+    inverter_id, site_id = 990001, 880001
+    common = {**ids, "site_id": site_id, "inverter_id": inverter_id}
+    email = "zq.person@example.com"
+    site = {**SITE, **common, "id": site_id, "primary_inverter_id": inverter_id}
+    mock_api.get_site.return_value = site
+    mock_api.get_sites.return_value = [site]
+    mock_api.get_inverters.return_value = [{**INVERTER, **common, "id": inverter_id}]
+    mock_api.get_runtime_params.return_value = {**RUNTIME, **common}
+    mock_api.get_inverter_params.return_value = {
+        **PARAMS,
+        **common,
+        "reason": f"inverter {inverter_id} held, ask {email}",
+        "fallback_strategy": common,
+        "inverter_statistics": {**common, "totals": common},
+    }
+    mock_api.get_site_statistics.return_value = {**common, "weekly": [common], "yesterday": common}
+    mock_api.get_user_codes.return_value = [
+        {**common, "id": 770099, "name": "x", "enabled": True, "problem_email": email}
+    ]
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={**ENTRY_DATA, "site_id": site_id}, unique_id=str(site_id)
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    text = json.dumps(result, default=str)
+    for secret in (email, "7700", str(inverter_id), str(site_id), INVERTER["serial_number"]):
+        assert secret not in text, secret
+    # Still useful in a bug report.
+    assert result["inverters"]["inverter_1"]["product_name"] == "Logger1000"
+    assert result["runtime"]["inverters"]["inverter_1"]["battery_soc"] == 80.3
+    assert result["params"]["inverters"]["inverter_1"]["action"] == "export"
+    assert result["params"]["inverters"]["inverter_1"]["reason"].startswith("inverter inverter_1")
+    assert result["params"]["codes"]["inverter_1"][0]["enabled"] is True
 
 
 async def test_diagnostics_before_setup_succeeds(hass: HomeAssistant) -> None:
