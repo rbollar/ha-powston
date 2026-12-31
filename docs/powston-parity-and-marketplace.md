@@ -693,7 +693,9 @@ Open:
       left, the site id inside key names. See below. Log clean, MQTT connected.
 - [x] Published 0.5.2 with that fix as a GitHub pre-release from `ca6be05`, 2026-12-31,
       after all four checks passed.
-- [ ] Repeat the check on a real 0.5.2 download.
+- [x] Real 0.5.2 download (2026-12-31): no identifiers found in the integration's data,
+      searching by value and key name. Every match on the site id's digits was opened, and
+      none was the id. Log clean, MQTT connected, file still useful for a bug report.
 
 Not checked live: moving a saved port 1883 to 8883 (that install already used 8883), an
 inverter going quiet, data expiring after 15 minutes, Scheduled changes when Powston
